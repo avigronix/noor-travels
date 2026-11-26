@@ -7,37 +7,37 @@
 <section class="bg-[#F5F8FC] border-b border-slate-200">
   <div class="max-w-[1200px] mx-auto px-4 py-12 sm:py-16 grid grid-cols-1 gap-8 lg:grid-cols-[1.6fr_1fr] items-center">
     <div class="flex flex-col gap-3">
-      {{ m.kicker("HAMARE BAARE ME") }}
-      <h1 class="font-display text-[clamp(1.9rem,5vw,2.75rem)] font-bold leading-[1.12] text-brand-navy">Kasia ka office jo logo ko Gulf bhejta hai – aur unka passport safe wapas laata hai.</h1>
-      <p class="text-lg text-slate-600 leading-relaxed">Noor Travels Services Kushinagar aur aas-paas ke Uttar Pradesh, Bihar aur Jharkhand ke logo ko Saudi Arabia aur Gulf me kaam, family visit ya Umrah ke liye bhejne me madad karta hai.</p>
+      {{ m.kicker("हमारे बारे में") }}
+      <h1 class="font-display text-[clamp(1.9rem,5vw,2.75rem)] font-bold leading-[1.12] text-brand-navy">कसया का ऑफ़िस, जो लोगों को गल्फ़ भेजता है – और उनका पासपोर्ट सुरक्षित वापस लाता है।</h1>
+      <p class="text-lg text-slate-600 leading-relaxed">नूर ट्रैवल्स सर्विसेज़ कुशीनगर और आस-पास के उत्तर प्रदेश, बिहार और झारखंड के लोगों को सऊदी अरब और गल्फ़ में नौकरी, परिवार से मिलने या Umrah के लिए भेजने में मदद करता है।</p>
     </div>
     <div class="rounded-3xl bg-white border border-slate-200 p-8 grid place-items-center"><img src="{{ asset('img/logo-md.webp') }}" alt="Noor Travels Services logo" class="max-h-28 w-auto"></div>
   </div>
 </section>
 
 <section aria-label="Our story" class="max-w-3xl mx-auto px-4 py-14 flex flex-col gap-4 text-slate-700 leading-relaxed">
-  <h2 class="font-display text-2xl font-semibold text-brand-navy">Hamari kahani</h2>
-  <p>{{ m.placeholder("[Owner ki kahani: office kab shuru hua, kyu, aur ab tak kya kiya. Noor Travels Services ke saath likhi jayegi.]") }}</p>
-  <p>Aaj office poora kaam sambhalta hai – visa, GAMCA medical, skill test, MOFA, VFS, stamping, emigration aur air ticket – taaki customer ko alag-alag agent ke paas na bhagna pade, sab ek bharose ki jagah se ho jaaye.</p>
+  <h2 class="font-display text-2xl font-semibold text-brand-navy">हमारी कहानी</h2>
+  <p>{{ m.placeholder("[मालिक की कहानी: ऑफ़िस कब शुरू हुआ, क्यों, और अब तक क्या किया। नूर ट्रैवल्स के साथ बैठकर लिखी जाएगी।]") }}</p>
+  <p>आज ऑफ़िस पूरा काम संभालता है – Work visa, GAMCA medical, Skill test, MOFA, VFS, Visa stamping, Emigration और Air ticket – ताकि ग्राहक को अलग-अलग एजेंट के पास न भागना पड़े, सब एक भरोसे की जगह से हो जाए।</p>
 </section>
 
 <section aria-label="What we stand for" class="max-w-[1200px] mx-auto px-4 pb-14 grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))]">
-  {{ m.value_card("Sachchi salah", "Payment se pehle hi asli steps, asli dates aur poora kharcha bata dete hai.") }}
-  {{ m.value_card("Hamesha sampark me", "Phone aur WhatsApp par hamesha baat ho sakti hai, aur har step par hamara message aata hai.") }}
-  {{ m.value_card("Aapke documents safe", "Passport ka har hand-over aur courier record hota hai, jab tak wo aapke haath wapas na aa jaaye.") }}
-  {{ m.value_card("Pakki likha-padhi", "GST-registered, aur har rupaye ki receipt.") }}
+  {{ m.value_card("सच्ची सलाह", "पेमेंट से पहले ही असली कदम, असली तारीख़ और पूरा ख़र्च बता देते हैं।") }}
+  {{ m.value_card("हमेशा संपर्क में", "फ़ोन और WhatsApp पर हमेशा बात हो सकती है, और हर कदम पर हमारा मैसेज आता है।") }}
+  {{ m.value_card("आपके काग़ज़ सुरक्षित", "पासपोर्ट कब किसके पास गया और हर कूरियर लिखा जाता है, जब तक वह आपके हाथ में वापस न आ जाए।") }}
+  {{ m.value_card("पक्की लिखा-पढ़ी", "GST में रजिस्टर्ड, और हर रुपये की रसीद।") }}
 </section>
 
 <section aria-label="Registration details" class="bg-[#F5F8FC] border-y border-slate-200">
   <div class="max-w-[1200px] mx-auto px-4 py-10 grid gap-5 grid-cols-[repeat(auto-fit,minmax(min(100%,240px),1fr))] text-sm">
-    <span class="flex flex-col gap-1"><strong class="text-brand-navy">Office</strong>{{ biz.address }}</span>
+    <span class="flex flex-col gap-1"><strong class="text-brand-navy">ऑफ़िस</strong>{{ biz.address }}</span>
     <span class="flex flex-col gap-1"><strong class="text-brand-navy">GSTIN</strong>{% if biz.gstin %}{{ biz.gstin }}{% else %}{{ m.placeholder("[GSTIN]") }}{% endif %}</span>
-    <span class="flex flex-col gap-1"><strong class="text-brand-navy">Recruiting agent licence</strong>{% if biz.ra_licence %}{{ biz.ra_licence }}{% else %}{{ m.placeholder("[RA licence number]") }}{% endif %}</span>
-    <span class="flex flex-col gap-1"><strong class="text-brand-navy">Phone</strong>{{ biz.phones | join(' · ') }}</span>
+    <span class="flex flex-col gap-1"><strong class="text-brand-navy">रिक्रूटिंग एजेंट लाइसेंस</strong>{% if biz.ra_licence %}{{ biz.ra_licence }}{% else %}{{ m.placeholder("[लाइसेंस नंबर]") }}{% endif %}</span>
+    <span class="flex flex-col gap-1"><strong class="text-brand-navy">फ़ोन</strong>{{ biz.phones | join(' · ') }}</span>
   </div>
 </section>
 
 <div class="max-w-[1200px] mx-auto px-4 py-12 text-center">
-  <a href="/contact" class="h-12 inline-flex items-center px-6 rounded-lg bg-brand-red text-white font-semibold">Office aaiye ya sampark kijiye</a>
+  <a href="/contact" class="h-12 inline-flex items-center px-6 rounded-lg bg-brand-red text-white font-semibold">ऑफ़िस आइए या संपर्क कीजिए</a>
 </div>
 {% endblock %}

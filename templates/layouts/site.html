@@ -1,8 +1,10 @@
 {# Public website layout: header → main → footer, plus sticky Call/WhatsApp on phones (FR-15.2).
    Design reference: docs/design/SiteHeader.dc.html, SiteFooter.dc.html, SitePhone.dc.html #}
 {% extends "layouts/base.html" %}
+{# Website text is simple Hindi; service names stay English. Pages after login are not touched. #}
+{% block lang %}hi{% endblock %}
 {% block body %}
-  {% set nav = [("/", "Home"), ("/services", "Services"), ("/umrah", "Umrah"), ("/about", "Hamare baare me"), ("/contact", "Contact")] %}
+  {% set nav = [("/", "होम"), ("/services", "हमारे काम"), ("/umrah", "Umrah"), ("/about", "हमारे बारे में"), ("/contact", "संपर्क")] %}
   <header class="sticky top-0 z-40 bg-white border-b border-slate-200">
     <div class="max-w-[1200px] mx-auto px-4 min-h-[68px] flex items-center gap-3">
       <a href="/" class="shrink-0" aria-label="{{ biz.name }} – home"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-11 w-auto" width="132" height="44"></a>
@@ -15,7 +17,7 @@
       </nav>
       {# Phones: the same links in a ☰ menu (closes on outside tap – app.js data-menu) #}
       <details data-menu class="relative ml-auto md:hidden">
-        <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer grid place-items-center w-11 h-11 rounded-lg border border-slate-200 text-brand-navy" aria-label="Menu">{{ icon('menu') }}</summary>
+        <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer grid place-items-center w-11 h-11 rounded-lg border border-slate-200 text-brand-navy" aria-label="मेन्यू">{{ icon('menu') }}</summary>
         <ul class="absolute right-0 top-full mt-2 w-56 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xl shadow-brand-navy/15 z-50">
           {% for href, label in nav %}
           <li><a href="{{ href }}" class="flex items-center min-h-11 px-3 rounded-xl {{ 'bg-red-50 text-brand-red font-bold' if request.url.path == href else 'text-slate-800 font-medium hover:bg-slate-50' }}"{% if request.url.path == href %} aria-current="page"{% endif %}>{{ label }}</a></li>
@@ -23,7 +25,7 @@
         </ul>
       </details>
       {# The only way into the software (FR-15.1) #}
-      <a href="/login" class="shrink-0 h-11 inline-flex items-center px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold hover:bg-brand-navy/90">Login</a>
+      <a href="/login" class="shrink-0 h-11 inline-flex items-center px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold hover:bg-brand-navy/90">लॉगिन</a>
     </div>
     <div aria-hidden="true" class="flex h-1"><span class="flex-[45] bg-brand-red"></span><span class="flex-[40] bg-brand-blue"></span><span class="flex-[15] bg-brand-orange"></span></div>
   </header>
@@ -34,42 +36,42 @@
     <div class="max-w-[1200px] mx-auto px-4 py-12 grid gap-8 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] text-sm">
       <div>
         <span class="inline-block rounded-xl bg-white p-2"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-10 w-auto" loading="lazy"></span>
-        <p class="mt-3 leading-relaxed">Gulf work visa, Umrah, family aur tourist visa, GAMCA medical, skill test, emigration aur air ticket – sab kuch Kasia ke ek hi office se.</p>
+        <p class="mt-3 leading-relaxed">Work visa, Umrah, GAMCA medical, Skill test, Visa stamping और Air ticket – सब काम कसया के एक ही ऑफ़िस से।</p>
       </div>
       <div class="flex flex-col gap-1">
-        <h2 class="text-xs font-bold tracking-widest text-white mb-1">SERVICES</h2>
-        <a href="/services#work" class="py-1 hover:text-white">Saudi &amp; Gulf work visa</a>
+        <h2 class="text-xs font-bold tracking-widest text-white mb-1">हमारे काम</h2>
+        <a href="/services#work" class="py-1 hover:text-white">Saudi aur Gulf work visa</a>
         <a href="/umrah" class="py-1 hover:text-white">Umrah</a>
-        <a href="/services#family" class="py-1 hover:text-white">Family aur tourist visa</a>
-        <a href="/services#medical" class="py-1 hover:text-white">GAMCA medical aur skill test</a>
+        <a href="/services#family" class="py-1 hover:text-white">Family visit aur tourist visa</a>
+        <a href="/services#medical" class="py-1 hover:text-white">GAMCA medical aur Skill test</a>
         <a href="/services#tickets" class="py-1 hover:text-white">Air ticket</a>
       </div>
       <div class="flex flex-col gap-1">
-        <h2 class="text-xs font-bold tracking-widest text-white mb-1">OFFICE</h2>
-        <a href="/about" class="py-1 hover:text-white">Hamare baare me</a>
-        <a href="/contact" class="py-1 hover:text-white">Contact</a>
-        <a href="/privacy" class="py-1 hover:text-white">Privacy policy</a>
-        <a href="/terms" class="py-1 hover:text-white">Terms &amp; refund policy</a>
-        <a href="/login" class="py-1 hover:text-white">Login</a>
+        <h2 class="text-xs font-bold tracking-widest text-white mb-1">ऑफ़िस</h2>
+        <a href="/about" class="py-1 hover:text-white">हमारे बारे में</a>
+        <a href="/contact" class="py-1 hover:text-white">संपर्क</a>
+        <a href="/privacy" class="py-1 hover:text-white">प्राइवेसी पॉलिसी</a>
+        <a href="/terms" class="py-1 hover:text-white">नियम और रिफ़ंड</a>
+        <a href="/login" class="py-1 hover:text-white">लॉगिन</a>
       </div>
       <div class="flex flex-col gap-1">
-        <h2 class="text-xs font-bold tracking-widest text-white mb-1">OFFICE AAIYE YA CALL KIJIYE</h2>
+        <h2 class="text-xs font-bold tracking-widest text-white mb-1">ऑफ़िस आइए या कॉल कीजिए</h2>
         <span class="leading-relaxed">{{ biz.address }}</span>
         {% for p in biz.phones %}<a href="tel:+91{{ p | replace(' ', '') }}" class="py-1 font-semibold text-white">{{ p }}</a>{% endfor %}
-        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="py-1 hover:text-white">WhatsApp par chat kijiye</a>
+        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="py-1 hover:text-white">WhatsApp पर बात कीजिए</a>
       </div>
     </div>
     <div class="border-t border-white/10">
       <div class="max-w-[1200px] mx-auto px-4 py-4 flex flex-wrap justify-between gap-2 text-xs text-blue-200">
         <span>© {{ today().year }} {{ biz.name }}, Kasia. GSTIN {{ biz.gstin or '[GSTIN]' }} · RA licence {{ biz.ra_licence or '[NUMBER]' }}</span>
-        <span>Kuch photos: <a href="https://unsplash.com/?utm_source=noor_travels&amp;utm_medium=referral" target="_blank" rel="noopener" class="underline hover:text-white">Unsplash</a> · Website by Avigronix Technologies</span>
+        <span>कुछ फ़ोटो: <a href="https://unsplash.com/?utm_source=noor_travels&amp;utm_medium=referral" target="_blank" rel="noopener" class="underline hover:text-white">Unsplash</a> · Website by Avigronix Technologies</span>
       </div>
     </div>
   </footer>
 
   {# Sticky Call + WhatsApp on phones (FR-15.2) #}
   <div class="md:hidden fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 p-2 bg-white/95 backdrop-blur border-t border-slate-200">
-    <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 grid place-items-center rounded-lg bg-brand-navy text-white font-semibold">Call</a>
+    <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 grid place-items-center rounded-lg bg-brand-navy text-white font-semibold">कॉल</a>
     <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 grid place-items-center rounded-lg bg-green-600 text-white font-semibold">WhatsApp</a>
   </div>
 {% endblock %}

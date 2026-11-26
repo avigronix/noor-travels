@@ -1,4 +1,5 @@
 {# Design reference: docs/design/SiteHome.dc.html (laptop), SitePhone.dc.html (phone).
+   Website text: simple Hindi (Devanagari); service names stay in English as the office writes them.
    FR-15.4: no invented numbers or reviews. Photos are Unsplash stock (static/img/photos, originals in
    design-assets/unsplash) – used only as scenery (Gulf, Makkah, flights), never presented as our office or customers. #}
 {% extends "layouts/site.html" %}
@@ -7,32 +8,32 @@
 {% block description %}Saudi & Gulf work visa (all process), GAMCA medical, skill test, MOFA, VFS, stamping, emigration, Umrah and air tickets from one office in Kasia, Kushinagar.{% endblock %}
 {% block content %}
 {% set featured = [
-  {"kicker": "WORK VISA", "title": "Saudi aur Gulf work visa", "text": "Job visa ka poora process – medical se flight tak, har date hum sambhalte hai.", "href": "/services#work", "img": "riyadh-800.webp", "pos": "object-[60%_center]"},
-  {"kicker": "UMRAH", "title": "Umrah package", "text": "Licensed partner se visa, flight, Makkah–Madinah me hotel aur transport.", "href": "/umrah", "img": "kaaba-800.webp", "pos": "object-center"},
-  {"kicker": "AIR TICKET", "title": "Domestic aur international ticket", "text": "Sahi daam par booking, PNR aur flight details aapke WhatsApp par.", "href": "/services#tickets", "img": "wing-800.webp", "pos": "object-center"},
+  {"kicker": "WORK VISA", "title": "Saudi aur Gulf work visa", "text": "नौकरी वाले वीज़ा का पूरा काम – मेडिकल से फ़्लाइट तक, हर तारीख़ हम संभालते हैं।", "href": "/services#work", "img": "riyadh-800.webp", "pos": "object-[60%_center]"},
+  {"kicker": "UMRAH", "title": "Umrah", "text": "लाइसेंस वाले पार्टनर से वीज़ा, फ़्लाइट, मक्का–मदीना में होटल और गाड़ी।", "href": "/umrah", "img": "kaaba-800.webp", "pos": "object-center"},
+  {"kicker": "AIR TICKET", "title": "Air ticket", "text": "देश और विदेश का टिकट सही दाम पर। PNR आपके WhatsApp पर।", "href": "/services#tickets", "img": "wing-800.webp", "pos": "object-center"},
 ] %}
 {% set more = [
-  {"title": "Family aur tourist visa", "text": "Saudi Arabia me family se milne ya ghumne jaane ke liye – form, VFS aur ticket.", "href": "/services#family", "icon": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M16 15c3 0 6 2 6 5", "box": "bg-blue-50 text-brand-blue"},
-  {"title": "GAMCA medical", "text": "Approved centre par appointment, reminder, result ka follow-up aur zaroorat ho to retest.", "href": "/services#medical", "icon": "M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10zM9 12h6M12 9v6", "box": "bg-teal-50 text-teal-700"},
-  {"title": "Skill test", "text": "India me skill test ki booking aur taiyari me madad.", "href": "/services#skill", "icon": "M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z", "box": "bg-orange-50 text-orange-700"},
-  {"title": "MOFA aur VFS appointment", "text": "MOFA mail, VFS (Tasheer) appointment aur biometrics – sab time par.", "href": "/services#mofa", "icon": "M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3", "box": "bg-blue-50 text-brand-blue"},
-  {"title": "Visa stamping aur emigration", "text": "Mumbai partner se stamping aur ECR passport ke liye eMigrate clearance.", "href": "/services#stamping", "icon": "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", "box": "bg-green-50 text-green-700"},
+  {"title": "Family visit aur tourist visa", "text": "सऊदी में रहने वाले परिवार से मिलने या घूमने के लिए – फ़ॉर्म, VFS और टिकट।", "href": "/services#family", "icon": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M16 15c3 0 6 2 6 5", "box": "bg-blue-50 text-brand-blue"},
+  {"title": "GAMCA medical", "text": "मंज़ूर सेंटर पर अपॉइंटमेंट, याद दिलाना, रिज़ल्ट देखना और ज़रूरत हो तो दोबारा टेस्ट।", "href": "/services#medical", "icon": "M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10zM9 12h6M12 9v6", "box": "bg-teal-50 text-teal-700"},
+  {"title": "Skill test", "text": "भारत में Skill test की बुकिंग और तैयारी में मदद।", "href": "/services#skill", "icon": "M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z", "box": "bg-orange-50 text-orange-700"},
+  {"title": "MOFA aur VFS appointment", "text": "MOFA मेल, VFS (Tasheer) अपॉइंटमेंट और उंगलियों के निशान – सब समय पर।", "href": "/services#mofa", "icon": "M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3", "box": "bg-blue-50 text-brand-blue"},
+  {"title": "Visa stamping aur emigration", "text": "मुंबई पार्टनर से स्टैम्पिंग और ECR पासपोर्ट के लिए eMigrate क्लियरेंस।", "href": "/services#stamping", "icon": "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", "box": "bg-green-50 text-green-700"},
 ] %}
 {% set steps = [
-  ("Registration", "Passport lekar aaiye, hum aapki file kholte hai."),
-  ("GAMCA medical", "Approved centre par."),
-  ("Skill test", "Kuch trade ke liye, India me."),
-  ("MOFA aur VFS", "Application aur biometrics."),
-  ("Visa stamping", "Hamare Mumbai partner se."),
-  ("Emigration", "ECR passport ke liye eMigrate clearance."),
-  ("Ticket aur flight", "Ticket, checklist aur safar."),
+  ("रजिस्ट्रेशन", "पासपोर्ट लेकर आइए, हम आपकी फ़ाइल खोलते हैं।"),
+  ("GAMCA medical", "मंज़ूर सेंटर पर।"),
+  ("Skill test", "कुछ काम वालों के लिए, भारत में।"),
+  ("MOFA aur VFS appointment", "फ़ॉर्म और उंगलियों के निशान।"),
+  ("Visa stamping", "हमारे मुंबई पार्टनर से।"),
+  ("Emigration", "ECR पासपोर्ट के लिए eMigrate।"),
+  ("Air ticket", "टिकट, सामान की लिस्ट और सफ़र।"),
 ] %}
 {% set faqs = [
-  ("Shuru karne ke liye kya laana hai?", "Original passport (kam se kam 6 mahine valid), white background wali passport size photo aur aapka mobile number. Aapke visa ke liye kuch aur chahiye to hum bata denge."),
-  ("Meri file kahan tak pahunchi, kaise pata chalega?", "Har step ke baad WhatsApp par message aata hai aur har appointment se pehle reminder. Mobile number se login karke bhi apni file dekh sakte hai."),
-  ("Work visa me kitna time lagta hai?", "Ye medical, skill test aur VFS ki khali dates par depend karta hai. Har date book hote hi hum aapko bata dete hai."),
-  ("Payment kaise karna hai?", "Hamare ICICI ya HDFC account me bank transfer, UPI, ya kuch kharche cash me. Har payment ki receipt milti hai."),
-  ("Kya sirf air ticket book ho sakta hai?", "Haan. Office aaiye ya passport details aur travel date WhatsApp kijiye – PNR hum WhatsApp par bhej denge."),
+  ("शुरू करने के लिए क्या लाना है?", "असली पासपोर्ट (कम से कम 6 महीने बाक़ी हो), सफ़ेद बैकग्राउंड वाली पासपोर्ट साइज़ फ़ोटो और आपका मोबाइल नंबर। आपके वीज़ा के लिए कुछ और चाहिए तो हम बता देंगे।"),
+  ("मेरी फ़ाइल कहाँ तक पहुँची, कैसे पता चलेगा?", "हर कदम के बाद WhatsApp पर मैसेज आता है और हर अपॉइंटमेंट से पहले हम याद दिलाते हैं। मोबाइल नंबर से लॉगिन करके भी अपनी फ़ाइल देख सकते हैं।"),
+  ("Work visa में कितना समय लगता है?", "यह इस बात पर है कि GAMCA medical, Skill test और VFS की तारीख़ कब ख़ाली है। हर तारीख़ बुक होते ही हम आपको बता देते हैं।"),
+  ("पेमेंट कैसे करना है?", "हमारे ICICI या HDFC बैंक खाते में, UPI से, या कुछ ख़र्च नक़द में। हर पेमेंट की रसीद मिलती है।"),
+  ("क्या सिर्फ़ Air ticket बुक हो सकता है?", "हाँ। ऑफ़िस आइए या पासपोर्ट की जानकारी और सफ़र की तारीख़ WhatsApp कीजिए – PNR हम WhatsApp पर भेज देंगे।"),
 ] %}
 
 {# ================= HERO: full-bleed photo ================= #}
@@ -44,48 +45,48 @@
 
   <div class="max-w-[1200px] mx-auto px-4 pt-12 pb-10 sm:pt-20 sm:pb-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr] items-center">
     <div class="flex flex-col gap-5">
-      <span class="self-start inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur px-3 py-1.5 text-xs font-semibold text-blue-50">
-        {{ icon('pin', 'icon-sm text-brand-orange') }} Kasia, Kushinagar · Saudi Arabia aur saare GCC desh</span>
-      <h1 class="font-display text-[clamp(2.2rem,8vw,3.6rem)] font-bold leading-[1.05] tracking-tight">Aapka Gulf ka safar,<br><span class="text-brand-orange">shuru se aakhir tak hamari zimmedari.</span></h1>
-      <p class="text-lg text-blue-100 leading-relaxed max-w-xl">Work visa, Umrah, family aur tourist visa, GAMCA medical, skill test, emigration aur air ticket – sab Kasia ke ek hi office se, aur har step par WhatsApp par update.</p>
+      <span class="self-start inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur px-3 py-1.5 text-sm font-semibold text-blue-50">
+        {{ icon('pin', 'icon-sm text-brand-orange') }} कसया, कुशीनगर · सऊदी अरब और सभी गल्फ़ देश</span>
+      <h1 class="font-display text-[clamp(2.1rem,7.5vw,3.4rem)] font-bold leading-[1.2]">आपका गल्फ़ का सफ़र,<br><span class="text-brand-orange">शुरू से आख़िर तक हमारी ज़िम्मेदारी।</span></h1>
+      <p class="text-lg text-blue-100 leading-relaxed max-w-xl">Work visa, Umrah, GAMCA medical, Skill test, Air ticket – सब काम कसया के एक ही ऑफ़िस से। हर काम होने पर WhatsApp पर ख़बर मिलती है।</p>
       <div class="grid grid-cols-2 gap-3 pt-1 sm:flex sm:flex-wrap">
-        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-green-500 text-white font-semibold shadow-lg shadow-green-900/30 hover:bg-green-600">{{ icon('whatsapp', 'icon-sm') }} WhatsApp kijiye</a>
-        <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-white text-brand-navy font-semibold hover:bg-blue-50">{{ icon('phone', 'icon-sm') }} <span class="sm:hidden">Call kijiye</span><span class="hidden sm:inline">Call {{ biz.phones[0] }}</span></a>
-        <a href="#enquiry" class="col-span-2 h-12 inline-flex items-center justify-center px-6 rounded-xl border border-white/40 text-white font-semibold hover:bg-white/10">Enquiry bhejiye</a>
+        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-green-500 text-white font-semibold shadow-lg shadow-green-900/30 hover:bg-green-600">{{ icon('whatsapp', 'icon-sm') }} WhatsApp कीजिए</a>
+        <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-white text-brand-navy font-semibold hover:bg-blue-50">{{ icon('phone', 'icon-sm') }} <span class="sm:hidden">कॉल कीजिए</span><span class="hidden sm:inline">कॉल {{ biz.phones[0] }}</span></a>
+        <a href="#enquiry" class="col-span-2 h-12 inline-flex items-center justify-center px-6 rounded-xl border border-white/40 text-white font-semibold hover:bg-white/10">अपना सवाल भेजिए</a>
       </div>
       <a href="#office" class="self-start inline-flex items-center gap-2 min-h-11 text-sm font-medium text-blue-50 hover:text-white">
         <span class="relative flex w-2.5 h-2.5"><span class="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-70 motion-safe:animate-ping"></span><span class="relative inline-flex w-2.5 h-2.5 rounded-full bg-green-400"></span></span>
-        Office: {{ biz.hours or 'Kasia' }} · Hitashi Hospital ke paas, Kasia {{ icon('arrow-right', 'icon-sm') }}</a>
+        ऑफ़िस: {{ biz.hours or 'कसया' }} · हिताशी हॉस्पिटल के पास, कसया {{ icon('arrow-right', 'icon-sm') }}</a>
     </div>
 
     {# Example of a tracked file – an illustration, not a real customer #}
     <div role="img" aria-label="Example of a file tracked step by step, with WhatsApp updates" class="relative lg:ml-6">
       <div class="rounded-3xl bg-white text-slate-800 shadow-2xl shadow-black/30 p-5 sm:p-6 flex flex-col gap-4">
         <div class="flex justify-between items-center gap-2">
-          <span class="font-display font-semibold text-brand-navy">Aapki file, step by step</span>
-          <span class="rounded-full bg-blue-50 text-brand-blue text-xs font-semibold px-2.5 py-1">Work visa · Saudi</span>
+          <span class="font-display font-semibold text-brand-navy">आपकी फ़ाइल, हर कदम</span>
+          <span class="rounded-full bg-blue-50 text-brand-blue text-xs font-semibold px-2.5 py-1">Work visa · सऊदी</span>
         </div>
         <div class="h-2 rounded-full bg-slate-100"><div class="h-2 w-3/5 rounded-full bg-gradient-to-r from-green-500 to-brand-orange"></div></div>
         <div class="flex flex-col gap-2.5 text-sm">
-          {% for t in ["GAMCA medical – fit", "MOFA aur VFS appointment", "Skill test – pass"] %}
+          {% for t in ["GAMCA medical – फ़िट", "MOFA aur VFS appointment – हो गया", "Skill test – पास"] %}
           <span class="flex items-center gap-2.5"><span class="grid place-items-center w-6 h-6 rounded-full bg-green-100 text-green-700 text-xs font-bold">✓</span>{{ t }}</span>
           {% endfor %}
-          <span class="flex items-center gap-2.5 font-semibold text-brand-navy"><span class="w-6 h-6 rounded-full border-2 border-brand-orange bg-amber-50"></span>Visa stamping – chal raha hai</span>
-          <span class="flex items-center gap-2.5 text-slate-400"><span class="w-6 h-6 rounded-full border-2 border-slate-200"></span>Emigration aur ticket</span>
+          <span class="flex items-center gap-2.5 font-semibold text-brand-navy"><span class="w-6 h-6 rounded-full border-2 border-brand-orange bg-amber-50"></span>Visa stamping – चल रहा है</span>
+          <span class="flex items-center gap-2.5 text-slate-400"><span class="w-6 h-6 rounded-full border-2 border-slate-200"></span>Emigration और Air ticket</span>
         </div>
       </div>
       <div class="relative -mt-4 ml-6 mr-2 sm:ml-12 rounded-2xl rounded-tl-sm bg-[#DCF8C6] p-3 text-sm text-slate-800 shadow-xl shadow-black/20">
         <span class="block text-[11px] font-semibold text-green-800">WhatsApp · Noor Travels Services</span>
-        Assalamu alaikum, aapka skill test pass ho gaya. Agla step: visa stamping, Mumbai.</div>
+        अस्सलामु अलैकुम, आपका Skill test पास हो गया। अगला कदम: Visa stamping, मुंबई।</div>
     </div>
   </div>
 
   {# What every customer gets – facts about how the office works, no numbers #}
   <div class="border-t border-white/10 bg-brand-navy/60 backdrop-blur">
     <ul class="max-w-[1200px] mx-auto px-4 py-5 grid grid-cols-2 gap-4 lg:grid-cols-4 text-sm">
-      {% for ic, t, s in [("files", "Ek office, har step", "5 agent ke chakkar nahi"), ("whatsapp", "WhatsApp par update", "Har step ke baad message"), ("passport", "Passport ka record", "Har hand-over likha jaata hai"), ("receipt", "Pakki receipt", "Har payment ki")] %}
+      {% for ic, t, s in [("files", "एक ऑफ़िस, सारे काम", "एजेंटों के चक्कर नहीं"), ("whatsapp", "WhatsApp पर ख़बर", "हर काम के बाद मैसेज"), ("passport", "पासपोर्ट का हिसाब", "कहाँ है, हमेशा पता"), ("receipt", "पक्की रसीद", "हर पेमेंट की")] %}
       <li class="flex items-center gap-3"><span class="shrink-0 grid place-items-center w-10 h-10 rounded-xl bg-white/10 text-brand-orange">{{ icon(ic) }}</span>
-        <span class="leading-tight"><span class="block font-semibold">{{ t }}</span><span class="text-blue-200 text-xs">{{ s }}</span></span></li>
+        <span class="leading-snug"><span class="block font-semibold">{{ t }}</span><span class="text-blue-200 text-xs">{{ s }}</span></span></li>
       {% endfor %}
     </ul>
   </div>
@@ -93,7 +94,7 @@
 
 {# ================= SERVICES: 3 photo cards + the rest ================= #}
 <section aria-label="Our services" class="max-w-[1200px] mx-auto px-4 py-16 sm:py-20 flex flex-col gap-8">
-  {{ m.section_head("HAMARI SERVICES", "Gulf ka har kaam, ek hi jagah", "Ek service lijiye ya poora process. Appointment, kagaz aur follow-up – sab hum sambhalte hai.") }}
+  {{ m.section_head("हमारे काम", "गल्फ़ का हर काम, एक ही जगह", "एक काम करवाइए या पूरा प्रोसेस। अपॉइंटमेंट, काग़ज़ और भाग-दौड़ – सब हम संभालते हैं।") }}
   <div class="grid grid-cols-1 gap-4 md:grid-cols-3">
     {% for s in featured %}
     <a href="{{ s.href }}" class="group relative isolate overflow-hidden rounded-3xl min-h-[300px] sm:min-h-[360px] flex flex-col justify-end p-6 text-white shadow-lg shadow-brand-navy/10">
@@ -101,8 +102,8 @@
       <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-t from-brand-navy via-brand-navy/60 to-transparent"></div>
       <span class="text-xs font-bold tracking-[0.12em] text-brand-orange">{{ s.kicker }}</span>
       <span class="mt-1 font-display text-2xl font-semibold leading-tight">{{ s.title }}</span>
-      <span class="mt-2 text-sm text-blue-100 leading-relaxed">{{ s.text }}</span>
-      <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold">Aur jaaniye {{ icon('arrow-right', 'icon-sm transition group-hover:translate-x-1') }}</span>
+      <span class="mt-2 text-[15px] text-blue-100 leading-relaxed">{{ s.text }}</span>
+      <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold">और जानिए {{ icon('arrow-right', 'icon-sm transition group-hover:translate-x-1') }}</span>
     </a>
     {% endfor %}
   </div>
@@ -127,13 +128,13 @@
   <img src="{{ asset('img/photos/wing-sky-1600.webp') }}" alt="" width="1600" height="1067" loading="lazy" class="absolute inset-0 -z-20 h-full w-full object-cover opacity-25">
   <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-b from-brand-navy via-brand-navy/80 to-brand-navy"></div>
   <div class="max-w-[1200px] mx-auto px-4 py-16 sm:py-20 flex flex-col gap-10">
-    {{ m.section_head("KAISE HOTA HAI", "Visa se flight tak 7 step", "Saudi work visa ke liye. Har step se pehle date, time aur jagah ke saath WhatsApp message milta hai.", light=true) }}
+    {{ m.section_head("कैसे होता है", "वीज़ा से फ़्लाइट तक 7 कदम", "सऊदी Work visa के लिए। हर कदम से पहले तारीख़, समय और जगह WhatsApp पर बता दी जाती है।", light=true) }}
     <ol class="relative grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-7">
       <span aria-hidden="true" class="hidden lg:block absolute left-[7%] right-[7%] top-[1.6rem] border-t-2 border-dashed border-brand-orange/40"></span>
       {% for title, text in steps %}
       <li class="relative rounded-2xl bg-white/[0.06] border border-white/10 backdrop-blur-sm p-4 flex flex-row lg:flex-col gap-3 lg:gap-2 items-start">
         <span class="shrink-0 grid place-items-center w-9 h-9 rounded-full bg-brand-orange text-brand-navy font-bold ring-4 ring-brand-navy">{{ loop.index }}</span>
-        <span><span class="block font-semibold">{{ title }}</span><span class="block text-sm text-blue-100 mt-0.5">{{ text }}</span></span>
+        <span><span class="block font-semibold">{{ title }}</span><span class="block text-sm text-blue-100 mt-0.5 leading-relaxed">{{ text }}</span></span>
       </li>
       {% endfor %}
     </ol>
@@ -147,20 +148,20 @@
          alt="" width="1000" height="667" loading="lazy" class="w-full aspect-[4/3] object-cover rounded-3xl shadow-xl shadow-brand-navy/15">
     <div class="absolute -bottom-5 left-4 sm:left-6 rounded-2xl bg-white shadow-xl shadow-brand-navy/15 border border-slate-100 px-4 py-3 flex items-center gap-3">
       <span class="grid place-items-center w-10 h-10 rounded-full bg-green-100 text-green-700">{{ icon('check-circle') }}</span>
-      <span class="text-sm leading-tight"><span class="block font-semibold text-brand-navy">Passport: office me safe</span><span class="text-slate-500 text-xs">Har hand-over ka record</span></span>
+      <span class="text-sm leading-snug"><span class="block font-semibold text-brand-navy">पासपोर्ट: ऑफ़िस में सुरक्षित</span><span class="text-slate-500 text-xs">कब किसके पास गया, सब लिखा है</span></span>
     </div>
     <div class="hidden sm:flex absolute -top-5 right-6 rounded-2xl bg-white shadow-xl shadow-brand-navy/15 border border-slate-100 px-4 py-3 items-center gap-3">
       <span class="grid place-items-center w-10 h-10 rounded-full bg-amber-100 text-amber-700">{{ icon('truck') }}</span>
-      <span class="text-sm leading-tight"><span class="block font-semibold text-brand-navy">Courier track</span><span class="text-slate-500 text-xs">Mumbai aana-jaana</span></span>
+      <span class="text-sm leading-snug"><span class="block font-semibold text-brand-navy">कूरियर पर नज़र</span><span class="text-slate-500 text-xs">मुंबई आना-जाना</span></span>
     </div>
   </div>
   <div class="order-1 lg:order-2 flex flex-col gap-6">
-    {{ m.section_head("NOOR TRAVELS SERVICES HI KYU", "Aapko hamesha pata rehta hai ki file – aur passport – kahan hai.", "Kushinagar, Bihar aur Jharkhand ke parivar apna passport hamare haath me dete hai. Is bharose ko hum poori zimmedari se nibhate hai.") }}
+    {{ m.section_head("नूर ट्रैवल्स ही क्यों", "आपको हमेशा पता रहता है कि फ़ाइल – और पासपोर्ट – कहाँ है।", "कुशीनगर, बिहार और झारखंड के परिवार अपना पासपोर्ट हमारे हाथ में देते हैं। इस भरोसे को हम पूरी ज़िम्मेदारी से निभाते हैं।") }}
     <ul class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-      {% for ic, t, d in [("files", "Ek office, har step", "Medical, skill test, MOFA, VFS, stamping, emigration aur ticket – paanch agent ke paas bhagne ki zaroorat nahi."),
-                           ("whatsapp", "WhatsApp par update", "Har appointment se ek din pehle shaam ko reminder, aur har step ke baad message."),
-                           ("passport", "Passport ka pura record", "Har courier aur hand-over ka record, jab tak passport aapke haath wapas na aa jaaye."),
-                           ("receipt", "Saaf hisaab, pakki receipt", "Har payment ki receipt – ICICI ya HDFC bank transfer, UPI ya cash.")] %}
+      {% for ic, t, d in [("files", "एक ऑफ़िस, सारे काम", "GAMCA medical, Skill test, MOFA, VFS, Visa stamping, Emigration और Air ticket – पाँच एजेंटों के पास भागने की ज़रूरत नहीं।"),
+                           ("whatsapp", "WhatsApp पर ख़बर", "हर अपॉइंटमेंट से एक दिन पहले शाम को याद दिलाते हैं, और हर काम के बाद मैसेज भेजते हैं।"),
+                           ("passport", "पासपोर्ट का पूरा हिसाब", "पासपोर्ट कब किसके पास गया, सब लिखा जाता है – जब तक वह आपके हाथ में वापस न आ जाए।"),
+                           ("receipt", "साफ़ हिसाब, पक्की रसीद", "हर पेमेंट की रसीद – ICICI या HDFC बैंक, UPI या नक़द।")] %}
       <li class="rounded-2xl border border-slate-200 bg-white p-5 hover:shadow-md transition">
         <span class="grid place-items-center w-10 h-10 rounded-xl bg-brand-navy text-white">{{ icon(ic, 'icon-sm') }}</span>
         <h3 class="mt-3 font-semibold text-brand-navy">{{ t }}</h3>
@@ -179,11 +180,11 @@
     <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[#2B1A0B]/75 sm:bg-transparent sm:bg-gradient-to-r sm:from-[#2B1A0B] sm:via-[#3B220E]/85 sm:to-[#3B220E]/10"></div>
     <div class="max-w-xl p-6 sm:p-12 flex flex-col gap-3">
       <span class="text-xs font-bold tracking-[0.12em] text-brand-orange">UMRAH</span>
-      <h2 class="font-display text-[clamp(1.7rem,4.5vw,2.6rem)] font-semibold leading-tight">Umrah ka plan, jaan-pehchaan walo ke saath</h2>
-      <p class="text-amber-50/90 leading-relaxed">Saudi-licensed Umrah partner se visa, flight, Makkah aur Madinah me hotel aur transport – sab Kasia se.</p>
+      <h2 class="font-display text-[clamp(1.7rem,4.5vw,2.5rem)] font-semibold leading-snug">Umrah का इंतज़ाम, जान-पहचान वालों के साथ</h2>
+      <p class="text-amber-50/90 leading-relaxed">सऊदी सरकार से लाइसेंस वाले पार्टनर से वीज़ा, फ़्लाइट, मक्का और मदीना में होटल और गाड़ी – सब कसया से।</p>
       <div class="flex flex-wrap gap-3 pt-2">
-        <a href="/umrah" class="h-12 inline-flex items-center gap-2 px-5 rounded-xl bg-white text-[#3B220E] font-semibold hover:bg-amber-50">Umrah ki details dekhiye {{ icon('arrow-right', 'icon-sm') }}</a>
-        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-xl border border-white/40 font-semibold hover:bg-white/10">{{ icon('whatsapp', 'icon-sm') }} Package poochiye</a>
+        <a href="/umrah" class="h-12 inline-flex items-center gap-2 px-5 rounded-xl bg-white text-[#3B220E] font-semibold hover:bg-amber-50">Umrah की पूरी जानकारी {{ icon('arrow-right', 'icon-sm') }}</a>
+        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-xl border border-white/40 font-semibold hover:bg-white/10">{{ icon('whatsapp', 'icon-sm') }} पैकेज पूछिए</a>
       </div>
     </div>
   </div>
@@ -192,9 +193,9 @@
 {# ================= COUNTRIES ================= #}
 <section aria-label="Countries we serve" class="max-w-[1200px] mx-auto px-4 pt-16">
   <div class="rounded-3xl border border-slate-200 bg-white px-5 py-6 sm:px-8 flex flex-col gap-4 lg:flex-row lg:items-center">
-    <h2 class="font-display text-xl font-semibold text-brand-navy lg:mr-4 shrink-0">Hum in deshon ke liye kaam karte hai</h2>
+    <h2 class="font-display text-xl font-semibold text-brand-navy lg:mr-4 shrink-0">हम इन देशों के लिए काम करते हैं</h2>
     <div class="flex flex-wrap gap-2">
-      {% for c in ["Saudi Arabia", "UAE", "Kuwait", "Qatar", "Oman", "Bahrain"] %}
+      {% for c in ["सऊदी अरब", "यूएई (दुबई)", "कुवैत", "क़तर", "ओमान", "बहरीन"] %}
       <span class="inline-flex items-center gap-2 rounded-full bg-[#F5F8FC] border border-slate-200 px-4 py-2 text-sm font-semibold text-brand-navy">{{ icon('flag', 'icon-sm text-brand-red') }}{{ c }}</span>
       {% endfor %}
     </div>
@@ -207,26 +208,26 @@
     <div aria-hidden="true" class="absolute -right-24 -top-24 -z-10 w-80 h-80 rounded-full bg-brand-blue/30 blur-3xl"></div>
     <div aria-hidden="true" class="absolute -left-20 -bottom-24 -z-10 w-72 h-72 rounded-full bg-brand-orange/20 blur-3xl"></div>
     <div class="p-6 sm:p-10 flex flex-col gap-5">
-      <span class="text-xs font-bold tracking-[0.12em] text-brand-orange">OFFICE AAIYE</span>
-      <h2 class="font-display text-[clamp(1.7rem,4vw,2.4rem)] font-semibold leading-tight">Aaj hi office aaiye – aamne-saamne baat kijiye</h2>
-      <p class="text-blue-100 leading-relaxed">Passport lekar aaiye. Aapke kaam ke saare step aur poora kharcha pehle hi bata diya jaata hai. Registration hote hi file khul jaati hai aur file number aapke WhatsApp par aa jaata hai.</p>
+      <span class="text-sm font-bold text-brand-orange">ऑफ़िस आइए</span>
+      <h2 class="font-display text-[clamp(1.7rem,4vw,2.4rem)] font-semibold leading-snug">आज ही ऑफ़िस आइए – आमने-सामने बात कीजिए</h2>
+      <p class="text-blue-100 leading-relaxed">पासपोर्ट लेकर आइए। आपके काम के सारे कदम और पूरा ख़र्च पहले ही बता दिया जाता है। रजिस्ट्रेशन होते ही फ़ाइल खुल जाती है और फ़ाइल नंबर आपके WhatsApp पर आ जाता है।</p>
       <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('pin') }}</span><div><dt class="text-blue-200 text-xs font-bold tracking-wider">PATA</dt><dd class="mt-1 font-medium leading-relaxed">{{ biz.address }}</dd></div></div>
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('clock') }}</span><div><dt class="text-blue-200 text-xs font-bold tracking-wider">SAMAY</dt><dd class="mt-1 font-display text-xl font-semibold">{{ biz.hours or 'Call karke poochiye' }}</dd></div></div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('pin') }}</span><div><dt class="text-blue-200 text-xs font-bold">पता</dt><dd class="mt-1 font-semibold leading-relaxed">गोरखपुर रोड, हिताशी हॉस्पिटल के पास, कसया, ज़िला कुशीनगर</dd><dd class="mt-1 text-xs text-blue-200 leading-relaxed">{{ biz.address }}</dd></div></div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('clock') }}</span><div><dt class="text-blue-200 text-xs font-bold">समय</dt><dd class="mt-1 font-display text-xl font-semibold">{{ biz.hours or 'कॉल करके पूछिए' }}</dd></div></div>
       </dl>
       <div class="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
-        <a href="{{ biz.maps }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-brand-red text-white font-semibold hover:bg-brand-red/90">{{ icon('pin', 'icon-sm') }} <span class="sm:hidden">Maps par rasta dekhiye</span><span class="hidden sm:inline">Google Maps par rasta dekhiye</span></a>
-        <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-white text-brand-navy font-semibold">{{ icon('phone', 'icon-sm') }} Aane se pehle call kijiye</a>
+        <a href="{{ biz.maps }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-brand-red text-white font-semibold hover:bg-brand-red/90">{{ icon('pin', 'icon-sm') }} नक़्शे में रास्ता देखिए</a>
+        <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-white text-brand-navy font-semibold">{{ icon('phone', 'icon-sm') }} आने से पहले कॉल कीजिए</a>
       </div>
     </div>
     <div class="bg-white/5 border-t lg:border-t-0 lg:border-l border-white/10 p-6 sm:p-10 flex flex-col gap-4">
-      <h3 class="font-semibold text-lg">Office aate waqt saath laiye</h3>
+      <h3 class="font-semibold text-lg">ऑफ़िस आते समय साथ लाइए</h3>
       <ul class="flex flex-col gap-3 text-blue-50">
-        {% for d in ["Original passport (kam se kam 6 mahine valid)", "Passport size photo, white background", "Employer ka bheja hua visa copy (work visa ke liye)", "WhatsApp wala mobile number"] %}
+        {% for d in ["असली पासपोर्ट (कम से कम 6 महीने बाक़ी हो)", "पासपोर्ट साइज़ फ़ोटो, सफ़ेद बैकग्राउंड", "कंपनी का भेजा हुआ वीज़ा (Work visa के लिए)", "WhatsApp वाला मोबाइल नंबर"] %}
         <li class="flex gap-3 items-start rounded-xl bg-white/5 px-3 py-2.5"><span class="shrink-0 grid place-items-center w-6 h-6 rounded-full bg-brand-orange text-brand-navy text-xs font-bold">✓</span>{{ d }}</li>
         {% endfor %}
       </ul>
-      <p class="mt-auto text-sm text-blue-200">Har payment ki receipt milti hai – ICICI ya HDFC bank transfer, UPI ya cash.</p>
+      <p class="mt-auto text-sm text-blue-200">हर पेमेंट की रसीद मिलती है – ICICI या HDFC बैंक, UPI या नक़द।</p>
     </div>
   </div>
 </section>
@@ -234,8 +235,8 @@
 {# ================= FAQ + ENQUIRY ================= #}
 <section aria-label="Questions" class="max-w-[1200px] mx-auto px-4 py-16 sm:py-20 grid grid-cols-1 gap-10 lg:grid-cols-2 items-start">
   <div class="flex flex-col gap-5">
-    {{ m.kicker("SAWAL-JAWAB") }}
-    <h2 class="-mt-3 font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">Aksar puche jaane wale sawal</h2>
+    {{ m.kicker("सवाल-जवाब") }}
+    <h2 class="-mt-3 font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">अक्सर पूछे जाने वाले सवाल</h2>
     {{ m.faq(faqs) }}
   </div>
   {% include "website/_enquiry_form.html" %}

@@ -63,9 +63,9 @@ def enquiry(
         form["mobile"] = form["mobile"][2:]
     errors = {}
     if not form["name"]:
-        errors["name"] = "Apna naam likhiye."
+        errors["name"] = "अपना नाम लिखिए।"
     if not re.fullmatch(r"[6-9]\d{9}", form["mobile"]):
-        errors["mobile"] = "Sahi 10 digit ka mobile number likhiye."
+        errors["mobile"] = "सही 10 अंक का मोबाइल नंबर लिखिए।"
     if errors:
         return render(request, "website/_enquiry_form.html", {"form": form, "errors": errors})
 

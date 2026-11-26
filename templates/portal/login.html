@@ -4,6 +4,7 @@
 {% block body %}
 <main class="flex-1 grid place-items-center px-4 py-10 bg-gradient-to-b from-white to-slate-100">
   <div class="w-full max-w-sm">
+    <a href="/" class="mb-4 inline-flex items-center gap-1.5 min-h-11 px-3 -ml-3 rounded-xl text-sm font-semibold text-brand-navy hover:bg-slate-200/60">{{ icon('chevron-left', 'icon-sm') }} Back to website</a>
     <a href="/" class="block mb-6"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-14 mx-auto"></a>
     <form method="post" action="/my" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col gap-4">
       <div><h1 class="font-display text-xl font-semibold text-brand-navy">Check your file status</h1>

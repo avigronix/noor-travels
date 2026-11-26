@@ -7,44 +7,44 @@
 <section class="bg-gradient-to-br from-[#FBF6EF] to-[#F5F8FC] border-b border-slate-200">
   <div class="max-w-[1200px] mx-auto px-4 py-12 sm:py-16 flex flex-col gap-3">
     <span class="text-xs font-bold tracking-[0.12em] text-brand-brown">UMRAH</span>
-    <h1 class="font-display text-[clamp(2rem,6vw,3rem)] font-bold leading-[1.1] text-brand-navy max-w-3xl">Kasia se Umrah, poori dekhbhal ke saath</h1>
-    <p class="max-w-2xl text-lg text-slate-600 leading-relaxed">India se Umrah visa sirf Saudi Ministry of Hajj aur Umrah se licensed travel agent ke through milta hai. Hum ye visa apne licensed partner se karwate hai, saath me flight, hotel aur transport bhi.</p>
+    <h1 class="font-display text-[clamp(2rem,6vw,3rem)] font-bold leading-[1.1] text-brand-navy max-w-3xl">कसया से Umrah, पूरी देखभाल के साथ</h1>
+    <p class="max-w-2xl text-lg text-slate-600 leading-relaxed">भारत से Umrah का वीज़ा सिर्फ़ सऊदी हज और उमराह मंत्रालय से लाइसेंस वाले एजेंट के ज़रिए मिलता है। हम यह वीज़ा अपने लाइसेंस वाले पार्टनर से करवाते हैं, साथ में फ़्लाइट, होटल और गाड़ी भी।</p>
     <div class="flex flex-wrap gap-3 pt-2">
-      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center px-5 rounded-lg bg-green-600 text-white font-semibold">WhatsApp par package poochiye</a>
-      <a href="tel:+91{{ biz.phones[1] | replace(' ', '') }}" class="h-12 inline-flex items-center px-5 rounded-lg bg-brand-navy text-white font-semibold">Call {{ biz.phones[1] }}</a>
+      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center px-5 rounded-lg bg-green-600 text-white font-semibold">WhatsApp पर पैकेज पूछिए</a>
+      <a href="tel:+91{{ biz.phones[1] | replace(' ', '') }}" class="h-12 inline-flex items-center px-5 rounded-lg bg-brand-navy text-white font-semibold">कॉल {{ biz.phones[1] }}</a>
     </div>
   </div>
 </section>
 
 <section aria-label="What a package includes" class="max-w-[1200px] mx-auto px-4 py-14 flex flex-col gap-6">
-  <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">Aapke package me kya-kya ho sakta hai</h2>
+  <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">आपके पैकेज में क्या-क्या हो सकता है</h2>
   <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))]">
-    {{ m.value_card("Umrah visa", "Hamare Saudi-licensed Umrah partner ke through.") }}
-    {{ m.value_card("Flight", "Lucknow, Delhi ya aapke nazdeeki airport se.") }}
-    {{ m.value_card("Hotel", "Makkah aur Madinah me, aapke budget ke hisaab se.") }}
-    {{ m.value_card("Transport", "Airport se aana-jaana aur dono shehar ke beech safar.") }}
+    {{ m.value_card("Umrah visa", "हमारे सऊदी लाइसेंस वाले पार्टनर के ज़रिए।") }}
+    {{ m.value_card("फ़्लाइट", "लखनऊ, दिल्ली या आपके पास वाले एयरपोर्ट से।") }}
+    {{ m.value_card("होटल", "मक्का और मदीना में, आपके बजट के हिसाब से।") }}
+    {{ m.value_card("गाड़ी", "एयरपोर्ट से आना-जाना और दोनों शहरों के बीच सफ़र।") }}
   </div>
 </section>
 
 <section aria-label="How booking works" class="bg-[#F5F8FC] border-y border-slate-200">
   <div class="max-w-[1200px] mx-auto px-4 py-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.3fr_1fr]">
     <div>
-      <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">Booking kaise hoti hai</h2>
+      <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">बुकिंग कैसे होती है</h2>
       <ol class="mt-5 flex flex-col gap-3">
-        {% for s in ["Travel ka mahina, kitne log aur budget batayiye.",
-                     "Hum package ke options aur poora daam likh kar bhejte hai.",
-                     "Passport aur photo dijiye, hum visa apply karte hai.",
-                     "Visa, ticket aur hotel ki details WhatsApp par milti hai.",
-                     "Jis din nikalna hai, us subah travel checklist."] %}
+        {% for s in ["सफ़र का महीना, कितने लोग और बजट बताइए।",
+                     "हम पैकेज और पूरा दाम लिखकर भेजते हैं।",
+                     "पासपोर्ट और फ़ोटो दीजिए, हम वीज़ा लगवाते हैं।",
+                     "वीज़ा, टिकट और होटल की जानकारी WhatsApp पर मिलती है।",
+                     "जिस दिन निकलना है, उस सुबह सामान की लिस्ट।"] %}
         <li class="flex gap-3 items-start"><span class="shrink-0 grid place-items-center w-8 h-8 rounded-full bg-brand-orange text-brand-navy font-bold">{{ loop.index }}</span><span class="pt-1 text-slate-700">{{ s }}</span></li>
         {% endfor %}
       </ol>
     </div>
     <div class="rounded-2xl bg-white border border-slate-200 p-5 self-start">
-      <h3 class="font-semibold text-brand-navy">Ye taiyar rakhiye</h3>
+      <h3 class="font-semibold text-brand-navy">यह तैयार रखिए</h3>
       <ul class="mt-3 flex flex-col gap-2 text-sm text-slate-700">
-        {% for d in ["Kam se kam 6 mahine valid passport", "White background wali passport size photo",
-                     "Us season me Saudi health rules jo vaccine maange", "WhatsApp wala mobile number"] %}
+        {% for d in ["पासपोर्ट (कम से कम 6 महीने बाक़ी हो)", "सफ़ेद बैकग्राउंड वाली पासपोर्ट साइज़ फ़ोटो",
+                     "उस मौसम में सऊदी सरकार जो टीका माँगे", "WhatsApp वाला मोबाइल नंबर"] %}
         <li class="flex gap-2"><span class="text-green-600 font-bold" aria-hidden="true">✓</span>{{ d }}</li>
         {% endfor %}
       </ul>
