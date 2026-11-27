@@ -123,9 +123,9 @@
 
 {% macro trades_list(collapsible=True) -%}
 {% if collapsible %}
-<div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-start">
+<div data-reveal-stagger class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-start">
   {% for name, box, img, pos, items in trade_groups %}
-  <details class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm open:shadow-md">
+  <details data-reveal class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm open:shadow-md">
     <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer block">{{ group_banner(name, img, pos, items, chevron=true) }}</summary>
     <div class="px-4 pb-2">{{ trade_rows(items, box) }}</div>
   </details>
@@ -141,7 +141,7 @@
   <p data-trade-empty hidden class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">यह काम लिस्ट में नहीं मिला। WhatsApp या कॉल करके पूछिए।</p>
   <div class="grid grid-cols-1 gap-4 md:grid-cols-2 items-start">
     {% for name, box, img, pos, items in trade_groups %}
-    <section data-trade-group class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+    <section data-reveal data-trade-group class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
       <h4>{{ group_banner(name, img, pos, items) }}</h4>
       <div class="px-4 pb-1">{{ trade_rows(items, box) }}</div>
     </section>

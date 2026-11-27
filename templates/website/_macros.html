@@ -5,7 +5,7 @@
 {%- endmacro %}
 
 {% macro section_head(k, title, text="", light=false) -%}
-<div class="max-w-2xl flex flex-col gap-2">
+<div data-reveal class="max-w-2xl flex flex-col gap-2">
   {{ kicker(k, light) }}
   <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold leading-tight {{ 'text-white' if light else 'text-brand-navy' }}">{{ title }}</h2>
   {% if text %}<p class="{{ 'text-blue-100' if light else 'text-slate-600' }} leading-relaxed">{{ text }}</p>{% endif %}
@@ -35,7 +35,7 @@
 {%- endmacro %}
 
 {% macro value_card(title, text) -%}
-<div class="rounded-2xl border border-slate-200 bg-white p-5">
+<div data-reveal class="rounded-2xl border border-slate-200 bg-white p-5">
   <h3 class="font-semibold text-brand-navy">{{ title }}</h3>
   <p class="mt-1.5 text-sm text-slate-600 leading-relaxed">{{ text }}</p>
 </div>

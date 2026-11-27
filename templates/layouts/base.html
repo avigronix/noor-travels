@@ -12,6 +12,8 @@
   {# collapsed sidebar: set before first paint so the page does not jump #}
   <script>try{if(localStorage.getItem("sb-mini")==="1")document.documentElement.classList.add("sb-mini")}catch(e){}</script>
   <link rel="stylesheet" href="{{ asset('css/app.css') }}">
+  {% block head_reveal %}{% endblock %}
+  {% block head_extra %}{% endblock %}
   <script src="{{ asset('js/htmx.min.js') }}" defer></script>
   <script src="{{ asset('js/app.js') }}" defer></script>
 </head>

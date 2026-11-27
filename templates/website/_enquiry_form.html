@@ -1,7 +1,7 @@
 {# Shared enquiry form (FR-16.1). Design: docs/design/SiteEnquiry.dc.html
    Posts with HTMX and swaps itself with the thank-you message (or itself with errors) – no reload. #}
 {% set f = form or {} %}
-<section id="enquiry" aria-label="Send an enquiry" class="scroll-mt-24 rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-sm">
+<section data-reveal="right" id="enquiry" aria-label="Send an enquiry" class="scroll-mt-24 rounded-2xl bg-white border border-slate-200 p-5 sm:p-6 shadow-sm">
   <div class="mb-4">
     <h2 class="font-display text-xl sm:text-2xl font-semibold text-brand-navy">अपना सवाल भेजिए</h2>
     <p class="mt-1 text-sm text-slate-600">काम वाले दिन हम उसी दिन आपको कॉल करते हैं।</p>

@@ -4,6 +4,10 @@
 {# Website text is simple Hindi; service names stay English. Pages after login are not touched. #}
 {% block lang %}hi{% endblock %}
 {% block body_class %}site{% endblock %}
+{# Scroll reveal: hide [data-reveal] before first paint (no flash). Skipped when the browser lacks
+   IntersectionObserver or the user prefers less motion. Safety net: if app.js has not started the
+   reveal within 4 s (very slow network), show everything. #}
+{% block head_reveal %}<script>(function(){var d=document.documentElement;try{if("IntersectionObserver"in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches){d.classList.add("js-reveal");setTimeout(function(){if(!window.__reveal)d.classList.remove("js-reveal")},4000)}}catch(e){}})();</script>{% endblock %}
 {% block body %}
   {% set nav = [("/", "होम"), ("/services", "हमारे काम"), ("/umrah", "Umrah"), ("/about", "हमारे बारे में"), ("/contact", "संपर्क")] %}
   <header class="sticky top-0 z-40 bg-white border-b border-slate-200">

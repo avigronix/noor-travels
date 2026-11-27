@@ -380,3 +380,28 @@ document.addEventListener("input", (e) => {
   const empty = $("[data-trade-empty]", root);
   if (empty) empty.hidden = shown > 0;
 });
+
+// ---------- website: reveal sections as they scroll into view ----------
+// Only active when the inline <head> script set <html class="js-reveal"> (website pages, motion allowed).
+// Children of [data-reveal-stagger] get a small rising delay so cards come in one after another.
+let revealObserver = null;
+function initReveal(root) {
+  const html = document.documentElement;
+  if (!html.classList.contains("js-reveal")) return;
+  window.__reveal = true;
+  if (!revealObserver) {
+    revealObserver = new IntersectionObserver((entries) => {
+      entries.forEach((en) => {
+        if (en.isIntersecting) { en.target.classList.add("is-in"); revealObserver.unobserve(en.target); }
+      });
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+  }
+  $$("[data-reveal-stagger]", root).forEach((box) => {
+    $$(":scope > [data-reveal], :scope > * > [data-reveal]", box).forEach((el, i) => {
+      el.style.setProperty("--reveal-delay", Math.min(i, 8) * 90 + "ms");
+    });
+  });
+  $$("[data-reveal]:not(.is-in)", root).forEach((el) => revealObserver.observe(el));
+}
+document.addEventListener("DOMContentLoaded", () => initReveal(document));
+document.addEventListener("htmx:load", (e) => initReveal(e.target));
