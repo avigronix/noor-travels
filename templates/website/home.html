@@ -4,6 +4,7 @@
    design-assets/unsplash) – used only as scenery (Gulf, Makkah, flights), never presented as our office or customers. #}
 {% extends "layouts/site.html" %}
 {% import "website/_macros.html" as m %}
+{% import "website/_trades.html" as t with context %}
 {% block title %}{{ biz.name }} – Gulf work visa, Umrah & air tickets, Kasia{% endblock %}
 {% block description %}Saudi & Gulf work visa (all process), GAMCA medical, skill test, MOFA, VFS, stamping, emigration, Umrah and air tickets from one office in Kasia, Kushinagar.{% endblock %}
 {% block content %}
@@ -13,18 +14,19 @@
   {"kicker": "AIR TICKET", "title": "Air ticket", "text": "देश और विदेश का टिकट सही दाम पर। PNR आपके WhatsApp पर।", "href": "/services#tickets", "img": "wing-800.webp", "pos": "object-center"},
 ] %}
 {% set more = [
-  {"title": "Family visit aur tourist visa", "text": "सऊदी में रहने वाले परिवार से मिलने या घूमने के लिए – फ़ॉर्म, VFS और टिकट।", "href": "/services#family", "icon": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M16 15c3 0 6 2 6 5", "box": "bg-blue-50 text-brand-blue"},
+  {"title": "Family visit aur tourist visa", "extra": "Umrah Visa (90 Days)", "extra_time": "12 घंटे के अंदर", "text": "सऊदी में परिवार से मिलने, घूमने या Umrah के लिए वीज़ा – फ़ॉर्म से टिकट तक।", "href": "/services#family", "icon": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M16 15c3 0 6 2 6 5", "box": "bg-blue-50 text-brand-blue"},
   {"title": "GAMCA medical", "text": "मंज़ूर सेंटर पर अपॉइंटमेंट, याद दिलाना, रिज़ल्ट देखना और ज़रूरत हो तो दोबारा टेस्ट।", "href": "/services#medical", "icon": "M12 21s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 11c0 5.5-7 10-7 10zM9 12h6M12 9v6", "box": "bg-teal-50 text-teal-700"},
-  {"title": "Skill test", "text": "भारत में Skill test की बुकिंग और तैयारी में मदद।", "href": "/services#skill", "icon": "M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z", "box": "bg-orange-50 text-orange-700"},
-  {"title": "MOFA aur VFS appointment", "text": "MOFA मेल, VFS (Tasheer) अपॉइंटमेंट और उंगलियों के निशान – सब समय पर।", "href": "/services#mofa", "icon": "M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3", "box": "bg-blue-50 text-brand-blue"},
-  {"title": "Visa stamping aur emigration", "text": "मुंबई पार्टनर से स्टैम्पिंग और ECR पासपोर्ट के लिए eMigrate क्लियरेंस।", "href": "/services#stamping", "icon": "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", "box": "bg-green-50 text-green-700"},
+  {"title": "Skill test", "centres": "कुशीनगर, गोरखपुर, गोपालगंज, सीवान, लखनऊ, पटना, दिल्ली, मुंबई – पूरे भारत में", "text": "भारत में Skill test की बुकिंग और तैयारी में मदद।", "href": "/services#skill", "icon": "M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z", "box": "bg-orange-50 text-orange-700"},
+  {"title": "MOFA aur VFS appointment", "text": "MOFA और VFS (Tasheer) अपॉइंटमेंट – सब समय पर।", "href": "/services#mofa", "icon": "M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3", "box": "bg-blue-50 text-brand-blue"},
+  {"title": "Visa stamping", "badge": "10 दिन के अंदर", "text": "सऊदी अरब और कुवैत का वीज़ा स्टैम्पिंग – मुंबई और नई दिल्ली से।", "href": "/services#stamping", "icon": "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", "box": "bg-green-50 text-green-700"},
+  {"title": "Emigration – ECR Passport", "countries": "सऊदी अरब, कुवैत, यूएई (दुबई), बहरीन, क़तर, ओमान", "text": "ECR पासपोर्ट के लिए eMigrate क्लियरेंस।", "href": "/services#stamping", "icon": "M6 3h12v18H6zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6", "box": "bg-violet-50 text-violet-700"},
 ] %}
 {% set steps = [
   ("रजिस्ट्रेशन", "पासपोर्ट लेकर आइए, हम आपकी फ़ाइल खोलते हैं।"),
   ("GAMCA medical", "मंज़ूर सेंटर पर।"),
   ("Skill test", "कुछ काम वालों के लिए, भारत में।"),
   ("MOFA aur VFS appointment", "फ़ॉर्म और उंगलियों के निशान।"),
-  ("Visa stamping", "हमारे मुंबई पार्टनर से।"),
+  ("Visa stamping", "मुंबई या नई दिल्ली से।"),
   ("Emigration", "ECR पासपोर्ट के लिए eMigrate।"),
   ("Air ticket", "टिकट, सामान की लिस्ट और सफ़र।"),
 ] %}
@@ -40,14 +42,14 @@
 <section aria-label="Introduction" class="relative isolate overflow-hidden bg-brand-navy text-white">
   <img src="{{ asset('img/photos/riyadh-1920.webp') }}" srcset="{{ asset('img/photos/riyadh-960.webp') }} 960w, {{ asset('img/photos/riyadh-1920.webp') }} 1920w" sizes="100vw"
        alt="" width="1920" height="1280" fetchpriority="high" class="absolute inset-0 -z-20 h-full w-full object-cover object-[64%_center]">
-  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-brand-navy/75 lg:bg-transparent lg:bg-gradient-to-r lg:from-brand-navy lg:from-25% lg:via-brand-navy/55 lg:via-55% lg:to-brand-navy/5"></div>
+  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-brand-navy/75 lg:bg-transparent lg:bg-gradient-to-r lg:from-brand-navy lg:from-25% lg:via-brand-navy/55 lg:via-55% lg:to-brand-blue/10"></div>
   <div aria-hidden="true" class="absolute inset-x-0 bottom-0 -z-10 h-40 bg-gradient-to-t from-brand-navy/90 to-transparent"></div>
 
   <div class="max-w-[1200px] mx-auto px-4 pt-12 pb-10 sm:pt-20 sm:pb-14 grid grid-cols-1 gap-10 lg:grid-cols-[1.2fr_1fr] items-center">
     <div class="flex flex-col gap-5">
       <span class="self-start inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur px-3 py-1.5 text-sm font-semibold text-blue-50">
         {{ icon('pin', 'icon-sm text-brand-orange') }} कसया, कुशीनगर · सऊदी अरब और सभी गल्फ़ देश</span>
-      <h1 class="font-display text-[clamp(2.1rem,7.5vw,3.4rem)] font-bold leading-[1.2]">आपका गल्फ़ का सफ़र,<br><span class="text-brand-orange">शुरू से आख़िर तक हमारी ज़िम्मेदारी।</span></h1>
+      <h1 class="font-display text-[clamp(2.1rem,7.5vw,3.4rem)] font-bold leading-[1.2]">आपका गल्फ़ का सफ़र,<br><span class="bg-gradient-to-r from-brand-orange to-[#FFCB45] bg-clip-text text-transparent">शुरू से आख़िर तक हमारी ज़िम्मेदारी।</span></h1>
       <p class="text-lg text-blue-100 leading-relaxed max-w-xl">Work visa, Umrah, GAMCA medical, Skill test, Air ticket – सब काम कसया के एक ही ऑफ़िस से। हर काम होने पर WhatsApp पर ख़बर मिलती है।</p>
       <div class="grid grid-cols-2 gap-3 pt-1 sm:flex sm:flex-wrap">
         <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-green-500 text-white font-semibold shadow-lg shadow-green-900/30 hover:bg-green-600">{{ icon('whatsapp', 'icon-sm') }} WhatsApp कीजिए</a>
@@ -107,15 +109,24 @@
     </a>
     {% endfor %}
   </div>
-  {# Phones: compact rows; wider screens: 5 small cards #}
-  <div class="grid grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-5">
+  {# Phones: compact rows; tablet 2 and laptop 3 cards per row #}
+  <div class="grid grid-cols-1 gap-2 sm:gap-4 sm:grid-cols-2 lg:grid-cols-3">
     {% for s in more %}
     <a href="{{ s.href }}" class="group flex sm:flex-col items-center sm:items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 hover:border-brand-blue/50 hover:shadow-md transition">
       <span class="shrink-0 grid place-items-center w-11 h-11 rounded-[14px] {{ s.box }}" aria-hidden="true">
         <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{{ s.icon }}"/></svg></span>
       <span class="min-w-0 flex-1 flex flex-col gap-1">
         <span class="font-display font-semibold text-brand-navy leading-snug">{{ s.title }}</span>
+        {% if s.extra %}
+        <span class="self-stretch sm:self-start flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 to-orange-50 px-2.5 py-1.5">
+          <span class="inline-flex items-center gap-1 text-xs font-bold text-amber-900"><span class="grid place-items-center w-4 h-4 rounded-full bg-brand-orange text-white text-[10px] leading-none" aria-hidden="true">+</span>{{ s.extra }}</span>
+          {% if s.extra_time %}<span class="inline-flex items-center gap-1 rounded-full bg-green-600 px-2 py-0.5 text-[11px] font-bold text-white shadow-sm">{{ icon('clock', 'icon-sm') }} {{ s.extra_time }}</span>{% endif %}
+        </span>{% endif %}
+        {% if s.badge %}<span class="self-start inline-flex items-center gap-1 rounded-full bg-green-50 border border-green-200 px-2.5 py-0.5 text-xs font-semibold text-green-800">{{ icon('clock', 'icon-sm') }} {{ s.badge }}</span>{% endif %}
         <span class="text-sm text-slate-600 leading-relaxed line-clamp-2 sm:line-clamp-none">{{ s.text }}</span>
+        {% if s.centres %}<span class="flex gap-1.5 text-xs leading-relaxed text-slate-700">{{ icon('pin', 'icon-sm shrink-0 mt-0.5 text-brand-red') }}<span><strong class="font-semibold">सेंटर:</strong> {{ s.centres }}</span></span>
+        <span class="text-xs font-semibold text-brand-blue">{{ t.trade_count }} काम के टेस्ट कोड नीचे देखिए ↓</span>{% endif %}
+        {% if s.countries %}<span class="flex gap-1.5 text-xs leading-relaxed text-slate-700">{{ icon('flag', 'icon-sm shrink-0 mt-0.5 text-violet-700') }}<span><strong class="font-semibold">देश:</strong> {{ s.countries }}</span></span>{% endif %}
       </span>
       <span class="sm:hidden text-brand-blue">{{ icon('chevron-right', 'icon-sm') }}</span>
     </a>
@@ -123,10 +134,19 @@
   </div>
 </section>
 
+{# ================= SKILL TEST TRADES + TEST CODES (list from the office) ================= #}
+<section id="skill-codes" aria-label="Skill test trades and test codes" class="scroll-mt-24 max-w-[1200px] mx-auto px-4 pb-16 sm:pb-20 flex flex-col gap-6">
+  <div class="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+    {{ m.section_head("SKILL TEST", "Skill test – काम और टेस्ट कोड", "अपने काम पर दबाइए, उसका टेस्ट कोड दिख जाएगा। कुल " ~ t.trade_count ~ " काम।") }}
+    <a href="/services#skill-codes" class="shrink-0 self-start lg:self-auto h-11 inline-flex items-center gap-2 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-brand-navy hover:border-brand-navy">{{ icon('search', 'icon-sm') }} अपना काम खोजिए</a>
+  </div>
+  {{ t.trades_list(collapsible=True) }}
+</section>
+
 {# ================= HOW IT WORKS: navy with a faint photo ================= #}
 <section aria-label="How a work visa moves" class="relative isolate overflow-hidden bg-brand-navy text-white">
   <img src="{{ asset('img/photos/wing-sky-1600.webp') }}" alt="" width="1600" height="1067" loading="lazy" class="absolute inset-0 -z-20 h-full w-full object-cover opacity-25">
-  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-b from-brand-navy via-brand-navy/80 to-brand-navy"></div>
+  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-br from-brand-navy via-brand-navy/85 to-brand-blue/90"></div>
   <div class="max-w-[1200px] mx-auto px-4 py-16 sm:py-20 flex flex-col gap-10">
     {{ m.section_head("कैसे होता है", "वीज़ा से फ़्लाइट तक 7 कदम", "सऊदी Work visa के लिए। हर कदम से पहले तारीख़, समय और जगह WhatsApp पर बता दी जाती है।", light=true) }}
     <ol class="relative grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-7">
@@ -204,7 +224,7 @@
 
 {# ================= VISIT THE OFFICE (real details only – FR-15.4) ================= #}
 <section id="office" aria-label="Visit our office" class="scroll-mt-24 max-w-[1200px] mx-auto px-4 pt-16">
-  <div class="relative isolate overflow-hidden rounded-3xl bg-brand-navy text-white grid grid-cols-1 lg:grid-cols-[1.15fr_1fr]">
+  <div class="relative isolate overflow-hidden rounded-3xl bg-gradient-to-br from-brand-navy to-brand-blue text-white grid grid-cols-1 lg:grid-cols-[1.15fr_1fr]">
     <div aria-hidden="true" class="absolute -right-24 -top-24 -z-10 w-80 h-80 rounded-full bg-brand-blue/30 blur-3xl"></div>
     <div aria-hidden="true" class="absolute -left-20 -bottom-24 -z-10 w-72 h-72 rounded-full bg-brand-orange/20 blur-3xl"></div>
     <div class="p-6 sm:p-10 flex flex-col gap-5">

@@ -35,6 +35,11 @@
 :root { --sb-w: 16rem; }
 .sb-mini { --sb-w: 4.75rem; }
 
+/* Public website only (<body class="site">): the dark brand colour follows the logo's globe blue
+   instead of the app's navy, so every brand-navy heading, button and section matches the logo.
+   White on #0A4A84 ≈ 9:1 contrast. Pages after login keep the original navy. */
+.site { --color-brand-navy: #0A4A84; }
+
 @layer base {
   html { -webkit-text-size-adjust: 100%; scroll-padding-top: 5rem; }
   body { background: var(--color-canvas); color: var(--color-ink); font-feature-settings: "cv11", "ss01"; }

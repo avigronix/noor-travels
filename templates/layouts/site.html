@@ -3,11 +3,12 @@
 {% extends "layouts/base.html" %}
 {# Website text is simple Hindi; service names stay English. Pages after login are not touched. #}
 {% block lang %}hi{% endblock %}
+{% block body_class %}site{% endblock %}
 {% block body %}
   {% set nav = [("/", "होम"), ("/services", "हमारे काम"), ("/umrah", "Umrah"), ("/about", "हमारे बारे में"), ("/contact", "संपर्क")] %}
   <header class="sticky top-0 z-40 bg-white border-b border-slate-200">
     <div class="max-w-[1200px] mx-auto px-4 min-h-[68px] flex items-center gap-3">
-      <a href="/" class="shrink-0" aria-label="{{ biz.name }} – home"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-11 w-auto" width="132" height="44"></a>
+      <a href="/" class="shrink-0" aria-label="{{ biz.name }} – home"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-12 sm:h-14 w-auto" width="168" height="56"></a>
       <nav aria-label="Website" class="ml-auto hidden md:block">
         <ul class="flex gap-0.5 text-[15px] whitespace-nowrap">
           {% for href, label in nav %}
@@ -32,7 +33,8 @@
 
   <main class="flex-1">{% block content %}{% endblock %}</main>
 
-  <footer class="bg-brand-navy text-blue-100 pb-20 md:pb-0">
+  <footer class="bg-gradient-to-br from-brand-navy to-[#005A96] text-blue-100 pb-20 md:pb-0">
+    <div aria-hidden="true" class="flex h-1"><span class="flex-[45] bg-brand-red"></span><span class="flex-[40] bg-brand-blue"></span><span class="flex-[15] bg-brand-orange"></span></div>
     <div class="max-w-[1200px] mx-auto px-4 py-12 grid gap-8 grid-cols-[repeat(auto-fit,minmax(min(100%,220px),1fr))] text-sm">
       <div>
         <span class="inline-block rounded-xl bg-white p-2"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-10 w-auto" loading="lazy"></span>
@@ -57,8 +59,8 @@
       <div class="flex flex-col gap-1">
         <h2 class="text-xs font-bold tracking-widest text-white mb-1">ऑफ़िस आइए या कॉल कीजिए</h2>
         <span class="leading-relaxed">{{ biz.address }}</span>
-        {% for p in biz.phones %}<a href="tel:+91{{ p | replace(' ', '') }}" class="py-1 font-semibold text-white">{{ p }}</a>{% endfor %}
-        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="py-1 hover:text-white">WhatsApp पर बात कीजिए</a>
+        {% for p in biz.phones %}<a href="tel:+91{{ p | replace(' ', '') }}" class="inline-flex items-center gap-2 py-1 font-semibold text-white">{{ icon('phone', 'icon-sm') }} {{ p }}</a>{% endfor %}
+        <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 py-1 hover:text-white">{{ icon('whatsapp', 'icon-sm') }} WhatsApp पर बात कीजिए</a>
       </div>
     </div>
     <div class="border-t border-white/10">
@@ -71,7 +73,7 @@
 
   {# Sticky Call + WhatsApp on phones (FR-15.2) #}
   <div class="md:hidden fixed inset-x-0 bottom-0 z-40 grid grid-cols-2 gap-2 p-2 bg-white/95 backdrop-blur border-t border-slate-200">
-    <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 grid place-items-center rounded-lg bg-brand-navy text-white font-semibold">कॉल</a>
-    <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 grid place-items-center rounded-lg bg-green-600 text-white font-semibold">WhatsApp</a>
+    <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 flex items-center justify-center gap-2 rounded-lg bg-brand-navy text-white font-semibold">{{ icon('phone', 'icon-sm') }} कॉल</a>
+    <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 flex items-center justify-center gap-2 rounded-lg bg-green-600 text-white font-semibold">{{ icon('whatsapp', 'icon-sm') }} WhatsApp</a>
   </div>
 {% endblock %}

@@ -359,3 +359,24 @@ for (const [on, off] of [["mouseover", "mouseout"], ["focusin", "focusout"]]) {
   document.addEventListener(off, (e) => { if (e.target.closest("[data-sidebar] [data-tip]")) hideTip(); });
 }
 document.addEventListener("htmx:beforeRequest", hideTip);
+
+// ---------- website: filter the Skill test trade list (Services page) ----------
+document.addEventListener("input", (e) => {
+  const box = e.target.closest("[data-trade-search]");
+  if (!box) return;
+  const root = box.closest("[data-trades]");
+  const q = box.value.trim().toLowerCase();
+  let shown = 0;
+  $$("[data-trade-group]", root).forEach((g) => {
+    let inGroup = 0;
+    $$("[data-trade]", g).forEach((row) => {
+      const hit = !q || row.dataset.trade.includes(q);
+      row.hidden = !hit;
+      if (hit) inGroup++;
+    });
+    g.hidden = inGroup === 0;
+    shown += inGroup;
+  });
+  const empty = $("[data-trade-empty]", root);
+  if (empty) empty.hidden = shown > 0;
+});

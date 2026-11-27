@@ -1,0 +1,152 @@
+{# Skill test trades and test codes – list given by the office (Category & Test Codes sheet).
+   One source for the landing page and the Services page. English trade name as on the sheet, Hindi name
+   to help people who read Hindi, the test code, and a small line icon per trade.
+   Group photos are Unsplash stock (static/img/photos/trade-*.webp, originals in design-assets/unsplash) –
+   scenery only, not our customers.
+   trades_list(collapsible=True)  → groups as <details> (landing page, short)
+   trades_list(collapsible=False) → all groups open + search box (Services page) #}
+
+{# Small 24×24 line icons (inner SVG markup), drawn for this list #}
+{% set ti = {
+  "car": '<path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/>',
+  "home": '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/>',
+  "bus": '<rect x="4" y="3" width="16" height="14" rx="2"/><path d="M4 10h16M8 17v3M16 17v3"/><circle cx="8" cy="13.5" r=".8"/><circle cx="16" cy="13.5" r=".8"/>',
+  "truck": '<path d="M2 6h11v10H2zM13 9h4l4 4v3h-8"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+  "minitruck": '<path d="M3 8h9v8H3zM12 11h4l3 3v2h-7"/><circle cx="7" cy="17.5" r="1.6"/><circle cx="16" cy="17.5" r="1.6"/>',
+  "bike": '<circle cx="5.5" cy="16.5" r="3"/><circle cx="18.5" cy="16.5" r="3"/><path d="M5.5 16.5L9 9h5l4.5 7.5M12 9l-2-3H7M14 9h3"/>',
+  "taxi": '<path d="M5 17h14v-4l-2-5H7l-2 5z"/><path d="M10 8V5h4v3M5 13h14"/><circle cx="8" cy="17" r="1.6"/><circle cx="16" cy="17" r="1.6"/>',
+  "trailer": '<path d="M1 7h14v9H1zM15 10h4l3 3v3h-7"/><circle cx="4" cy="18" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="18" cy="18" r="1.6"/>',
+  "box": '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  "helmet": '<path d="M4 16a8 8 0 0 1 16 0"/><path d="M2 16h20v2H2zM10 8V5h4v3"/>',
+  "layers": '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+  "tiles": '<rect x="3" y="3" width="8" height="8" rx="1"/><rect x="13" y="3" width="8" height="8" rx="1"/><rect x="3" y="13" width="8" height="8" rx="1"/><rect x="13" y="13" width="8" height="8" rx="1"/>',
+  "drill": '<path d="M3 8h11v5H3zM14 9.5h4M18 10.5h3M7 13v6h4l-1-6"/>',
+  "bricks": '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M3 9.3h18M3 14.6h18M9 4v5.3M15 9.3v5.3M9 14.6V20"/>',
+  "hammer": '<path d="M14 4l6 6-3 3-6-6zM11 7L3 15l3 3 8-8"/>',
+  "flame": '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-7 2 1 3 2 3 4"/>',
+  "anvil": '<path d="M4 8h12l4-2v4h-4l-2 3v2H8v-2L6 10H4zM7 20h10M10 15v5M14 15v5"/>',
+  "drop": '<path d="M12 3s6 7 6 11a6 6 0 0 1-12 0c0-4 6-11 6-11z"/>',
+  "bolt": '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  "wrench": '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/>',
+  "plug": '<path d="M9 2v6M15 2v6M6 8h12v3a6 6 0 0 1-12 0zM12 17v5"/>',
+  "gear": '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+  "factory": '<path d="M2 21V10l6 4V10l6 4V6h4l2 15z"/><path d="M6 17h2M11 17h2"/>',
+  "pot": '<path d="M4 10h16v3a8 8 0 0 1-16 0zM2 10h20M9 6c0-1 1-1 1-2M14 6c0-1 1-1 1-2"/>',
+  "chefhat": '<path d="M7 14a4 4 0 1 1 1.5-7.7 4 4 0 0 1 7 0A4 4 0 1 1 17 14v6H7z"/><path d="M7 17h10"/>',
+  "bread": '<path d="M5 9a7 4 0 0 1 14 0c0 1.5-1 2-2 2v8H7v-8c-1 0-2-.5-2-2z"/><path d="M10 13v3M14 13v3"/>',
+  "knife": '<path d="M20 4L9 15l-2-2L18 2z"/><path d="M7 13l-4 4 2 2 4-4"/>',
+  "tray": '<path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 8V6M10 6h4"/>',
+  "cup": '<path d="M4 8h12v5a5 5 0 0 1-10 0V8zM16 9h2a2 2 0 0 1 0 4h-2M7 4v2M10 3v3M13 4v2"/><path d="M4 21h14"/>',
+  "burger": '<path d="M4 11a8 6 0 0 1 16 0zM3 14h18M4 17h16a2 2 0 0 1-2 3H6a2 2 0 0 1-2-3z"/>',
+  "scissors": '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1L20 20M8.1 15.9L20 4"/>',
+  "needle": '<path d="M19 3L6 16l-2 5 5-2L22 6z"/><path d="M16 6l2 2"/><path d="M3 10c3-3 6 0 9-3"/>',
+  "shirt": '<path d="M8 3l-5 3 2 5 3-1v11h8V10l3 1 2-5-5-3a4 4 0 0 1-8 0z"/>',
+} %}
+
+{% set trade_groups = [
+  ("ड्राइवर", "bg-blue-50 text-brand-blue", "trade-trucks.webp", "object-center", [
+    ("House Driver", "घर का ड्राइवर", "9141055", "home"),
+    ("Bus Driver", "बस ड्राइवर", "833101", "bus"),
+    ("Car Driver", "कार ड्राइवर", "832201", "car"),
+    ("Heavy Truck Driver", "भारी ट्रक ड्राइवर", "834207", "truck"),
+    ("Mini Truck Driver", "छोटा ट्रक ड्राइवर", "832205", "minitruck"),
+    ("Motorcycle Driver", "मोटरसाइकिल ड्राइवर", "832101", "bike"),
+    ("Taxi Driver", "टैक्सी ड्राइवर", "832203", "taxi"),
+    ("Trailer Truck Driver", "ट्रेलर ट्रक ड्राइवर", "833203", "trailer"),
+    ("Truck Driver", "ट्रक ड्राइवर", "833201", "truck"),
+  ]),
+  ("बिल्डिंग और मज़दूरी", "bg-orange-50 text-orange-700", "trade-construction.webp", "object-[center_30%]", [
+    ("Load and Unload Worker", "माल चढ़ाने-उतारने वाला", "933301", "box"),
+    ("Construction Worker", "निर्माण मज़दूर", "931201", "helmet"),
+    ("Constructing Worker", "निर्माण कारीगर", "931301", "helmet"),
+    ("Gypsum Worker", "जिप्सम कारीगर", "712301", "layers"),
+    ("Tile Setter", "टाइल मिस्त्री", "712202", "tiles"),
+    ("Drilling Worker", "ड्रिलिंग मज़दूर", "931206", "drill"),
+    ("Stone Mason", "पत्थर मिस्त्री", "711301", "bricks"),
+    ("Carpenter", "बढ़ई", "711501", "hammer"),
+    ("Welder", "वेल्डर", "721201", "flame"),
+    ("Blacksmith", "लोहार", "722101", "anvil"),
+    ("Plumber", "प्लंबर", "712601", "drop"),
+    ("Building Electrician", "बिल्डिंग बिजली मिस्त्री", "741101", "bolt"),
+  ]),
+  ("मिस्त्री और कारीगर", "bg-teal-50 text-teal-700", "trade-workshop.webp", "object-center", [
+    ("Auto Mechanic", "गाड़ी मिस्त्री", "723101", "wrench"),
+    ("Auto Plumber", "गाड़ी प्लंबर", "721304", "drop"),
+    ("Auto Electrician", "गाड़ी बिजली मिस्त्री", "741201", "bolt"),
+    ("Electrical Devices Maintenance Technician", "बिजली के सामान का मिस्त्री", "741207", "plug"),
+    ("Workshop Worker", "वर्कशॉप मज़दूर", "932903", "gear"),
+    ("Manufacturing Worker", "फ़ैक्ट्री मज़दूर", "932901", "factory"),
+  ]),
+  ("खाना और होटल", "bg-red-50 text-brand-red", "trade-chef.webp", "object-[center_35%]", [
+    ("Kitchen Worker", "रसोई का काम", "941202", "pot"),
+    ("Chef", "रसोइया (शेफ़)", "512001", "chefhat"),
+    ("Baker", "बेकरी कारीगर", "751201", "bread"),
+    ("Butcher", "क़साई", "751101", "knife"),
+    ("Food & Beverage's Counter Server", "खाने-पीने के काउंटर पर सर्विस", "522302", "tray"),
+    ("Barista", "कॉफ़ी बनाने वाला", "513202", "cup"),
+    ("Fast Food Maker", "फ़ास्ट फ़ूड बनाने वाला", "941101", "burger"),
+  ]),
+  ("दूसरे काम", "bg-green-50 text-green-700", "trade-barber.webp", "object-top", [
+    ("Barber", "नाई", "514101", "scissors"),
+    ("Tailor", "दर्ज़ी", "753301", "needle"),
+    ("Laundryman", "धोबी", "912101", "shirt"),
+  ]),
+] %}
+{% set trade_count = trade_groups | map(attribute=4) | map('length') | sum %}
+
+{% macro trade_icon(key, box) -%}
+<span class="shrink-0 grid place-items-center w-10 h-10 rounded-xl {{ box }}" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">{{ ti[key] | safe }}</svg></span>
+{%- endmacro %}
+
+{% macro trade_rows(items, box) -%}
+<ul class="divide-y divide-slate-100">
+  {% for en, hi, code, ic in items %}
+  <li data-trade="{{ (en ~ ' ' ~ hi ~ ' ' ~ code) | lower }}" class="flex items-center gap-3 py-2.5">
+    {{ trade_icon(ic, box) }}
+    <span class="min-w-0 flex-1 leading-snug"><span class="block font-semibold text-brand-navy">{{ en }}</span><span class="block text-sm text-slate-600">{{ hi }}</span></span>
+    <span class="shrink-0 text-right"><span class="block text-[10px] font-bold text-slate-400">कोड</span><span class="font-mono text-[15px] font-bold tracking-wide text-brand-navy bg-slate-100 rounded-lg px-2 py-0.5">{{ code }}</span></span>
+  </li>
+  {% endfor %}
+</ul>
+{%- endmacro %}
+
+{# Photo banner with the group name over it #}
+{% macro group_banner(name, img, pos, items, chevron=false) -%}
+{# Photo stays clear: only the bottom strip behind the text is darkened #}
+<span class="relative isolate flex items-end gap-3 h-40 sm:h-44 overflow-hidden rounded-t-2xl p-4 text-white">
+  <img src="{{ asset('img/photos/' ~ img) }}" alt="" width="1000" height="667" loading="lazy" class="absolute inset-0 -z-20 h-full w-full object-cover {{ pos }} transition duration-500 group-hover:scale-105">
+  <span aria-hidden="true" class="absolute inset-x-0 bottom-0 h-2/3 -z-10 bg-gradient-to-t from-black/80 via-black/35 to-transparent"></span>
+  <span class="min-w-0 flex-1 [text-shadow:0_1px_3px_rgb(0_0_0/.6)]"><span class="block font-display text-xl font-semibold leading-tight">{{ name }}</span><span class="block text-xs text-white/90 truncate">{{ items | length }} काम · {{ items[:3] | map(attribute=0) | join(', ') }}…</span></span>
+  {% if chevron %}<span class="shrink-0 grid place-items-center w-9 h-9 rounded-full bg-black/35 backdrop-blur transition group-open:rotate-180" aria-hidden="true">{{ icon('chevron-down', 'icon-sm') }}</span>{% endif %}
+</span>
+{%- endmacro %}
+
+{% macro trades_list(collapsible=True) -%}
+{% if collapsible %}
+<div class="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3 items-start">
+  {% for name, box, img, pos, items in trade_groups %}
+  <details class="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm open:shadow-md">
+    <summary class="list-none [&::-webkit-details-marker]:hidden cursor-pointer block">{{ group_banner(name, img, pos, items, chevron=true) }}</summary>
+    <div class="px-4 pb-2">{{ trade_rows(items, box) }}</div>
+  </details>
+  {% endfor %}
+</div>
+{% else %}
+<div data-trades class="flex flex-col gap-4">
+  <label class="flex h-12 items-center gap-2 rounded-xl border border-slate-300 bg-white px-3 focus-within:border-brand-blue focus-within:ring-4 focus-within:ring-brand-blue/10">
+    {{ icon('search', 'icon-sm text-slate-400') }}
+    <span class="sr-only">अपना काम खोजिए</span>
+    <input type="search" data-trade-search autocomplete="off" placeholder="अपना काम या कोड खोजिए – जैसे driver, बढ़ई, 833101" class="min-w-0 flex-1 bg-transparent text-[15px] outline-none !border-0 !shadow-none">
+  </label>
+  <p data-trade-empty hidden class="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">यह काम लिस्ट में नहीं मिला। WhatsApp या कॉल करके पूछिए।</p>
+  <div class="grid grid-cols-1 gap-4 md:grid-cols-2 items-start">
+    {% for name, box, img, pos, items in trade_groups %}
+    <section data-trade-group class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <h4>{{ group_banner(name, img, pos, items) }}</h4>
+      <div class="px-4 pb-1">{{ trade_rows(items, box) }}</div>
+    </section>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+{%- endmacro %}

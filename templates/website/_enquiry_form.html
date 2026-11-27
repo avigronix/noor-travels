@@ -32,7 +32,7 @@
     {% if errors %}<p class="text-sm font-medium text-red-700" role="alert">{{ errors.values() | first }}</p>{% endif %}
     <div class="flex flex-wrap items-center gap-3">
       <button class="h-11 px-6 rounded-lg bg-brand-red text-white font-semibold hover:bg-brand-red/90">भेजिए</button>
-      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center font-semibold text-green-700">या WhatsApp कीजिए</a>
+      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="min-h-11 inline-flex items-center gap-1.5 font-semibold text-green-700">{{ icon('whatsapp', 'icon-sm') }} या WhatsApp कीजिए</a>
     </div>
   </form>
 </section>

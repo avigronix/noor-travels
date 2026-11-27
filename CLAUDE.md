@@ -98,6 +98,8 @@ If an area grows real business logic shared by 2+ routes (e.g. money totals, mes
 - Keep comments short and only where the *why* is not obvious; reference FR ids (e.g. `# FR-4.4`).
 - Brand: `brand-red #E8202A`, `brand-blue #0070B8`, `brand-orange #F7A21B`, `brand-brown #5A3818`,
   `brand-navy #0A2E57`; fonts Inter (body) + Space Grotesk (`font-display`).
+  The public website (`<body class="site">`, set in `layouts/site.html`) remaps `brand-navy` to the logo's
+  globe blue `#0A4A84`, so website sections follow the logo; keep using `brand-navy` classes there.
 
 ## Commands
 

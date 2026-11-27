@@ -16,7 +16,7 @@
   <script src="{{ asset('js/app.js') }}" defer></script>
 </head>
 {# hx-boost: every normal link and form becomes an AJAX swap of <body> – no full page reload #}
-<body hx-boost="true" hx-indicator="#page-loader" class="min-h-screen flex flex-col font-sans antialiased">
+<body hx-boost="true" hx-indicator="#page-loader" class="min-h-screen flex flex-col font-sans antialiased {% block body_class %}{% endblock %}">
   <div id="page-loader" class="htmx-indicator fixed inset-x-0 top-0 z-[70] h-[3px]"></div>
   {% block body %}{% endblock %}
 </body>

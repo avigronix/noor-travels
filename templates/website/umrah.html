@@ -10,8 +10,8 @@
     <h1 class="font-display text-[clamp(2rem,6vw,3rem)] font-bold leading-[1.1] text-brand-navy max-w-3xl">कसया से Umrah, पूरी देखभाल के साथ</h1>
     <p class="max-w-2xl text-lg text-slate-600 leading-relaxed">भारत से Umrah का वीज़ा सिर्फ़ सऊदी हज और उमराह मंत्रालय से लाइसेंस वाले एजेंट के ज़रिए मिलता है। हम यह वीज़ा अपने लाइसेंस वाले पार्टनर से करवाते हैं, साथ में फ़्लाइट, होटल और गाड़ी भी।</p>
     <div class="flex flex-wrap gap-3 pt-2">
-      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center px-5 rounded-lg bg-green-600 text-white font-semibold">WhatsApp पर पैकेज पूछिए</a>
-      <a href="tel:+91{{ biz.phones[1] | replace(' ', '') }}" class="h-12 inline-flex items-center px-5 rounded-lg bg-brand-navy text-white font-semibold">कॉल {{ biz.phones[1] }}</a>
+      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-green-600 text-white font-semibold">{{ icon('whatsapp', 'icon-sm') }} WhatsApp पर पैकेज पूछिए</a>
+      <a href="tel:+91{{ biz.phones[1] | replace(' ', '') }}" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-brand-navy text-white font-semibold">{{ icon('phone', 'icon-sm') }} कॉल {{ biz.phones[1] }}</a>
     </div>
   </div>
 </section>
@@ -20,9 +20,9 @@
   <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">आपके पैकेज में क्या-क्या हो सकता है</h2>
   <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))]">
     {{ m.value_card("Umrah visa", "हमारे सऊदी लाइसेंस वाले पार्टनर के ज़रिए।") }}
-    {{ m.value_card("फ़्लाइट", "लखनऊ, दिल्ली या आपके पास वाले एयरपोर्ट से।") }}
+    {{ m.value_card("फ़्लाइट Ticket", "लखनऊ या दिल्ली से जेद्दा, और जेद्दा से लखनऊ या दिल्ली – आने-जाने का टिकट।") }}
     {{ m.value_card("होटल", "मक्का और मदीना में, आपके बजट के हिसाब से।") }}
-    {{ m.value_card("गाड़ी", "एयरपोर्ट से आना-जाना और दोनों शहरों के बीच सफ़र।") }}
+    {{ m.value_card("Transport और 3 टाइम खाना", "एयरपोर्ट से आना-जाना, दोनों शहरों के बीच सफ़र, और दिन में 3 बार खाना।") }}
   </div>
 </section>
 
