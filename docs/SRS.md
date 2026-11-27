@@ -11,7 +11,7 @@ Noor Travels Services will run its Gulf visa and air-ticket business from one we
 | Item | Detail |
 | --- | --- |
 | Client | Noor Travels Services |
-| Office | Gorakhpur Road, Near Hitashi Hospital, Kasia, Distt. Kushinagar, U.P. 274402 |
+| Office | Gorakhpur Road, Near Hiteshi Hospital, Kasia, Distt. Kushinagar, U.P. 274402 |
 | Phone | 99844 14350 / 88819 51234 |
 | Services offered | Air tickets, visa stamping, GAMCA (Wafid) medical, skill test, MOFA, VFS appointment, employment contract, emigration |
 | Visa types handled | Work, Umrah, Family, Tourist – Saudi Arabia first, other GCC countries through templates |

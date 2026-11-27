@@ -5,13 +5,13 @@
 {% extends "layouts/site.html" %}
 {% import "website/_macros.html" as m %}
 {% import "website/_trades.html" as t with context %}
-{% block title %}{{ biz.name }} – Gulf work visa, Umrah & air tickets, Kasia{% endblock %}
+{% block title %}{{ biz.name }} – Gulf work visa, Umrah & air tickets, Kasia (Kushinagar){% endblock %}
 {% block description %}Saudi & Gulf work visa (all process), GAMCA medical, skill test, MOFA, VFS, stamping, emigration, Umrah and air tickets from one office in Kasia, Kushinagar.{% endblock %}
 {% block content %}
 {% set featured = [
   {"kicker": "WORK VISA", "title": "Saudi aur Gulf work visa", "text": "नौकरी वाले वीज़ा का पूरा काम – मेडिकल से फ़्लाइट तक, हर तारीख़ हम संभालते हैं।", "href": "/services#work", "img": "riyadh-800.webp", "pos": "object-[60%_center]"},
+  {"kicker": "AIR TICKET", "title": "Air ticket", "tags": ["Confirm ticket", "Group ticket", "System fare पर डिस्काउंट"], "text": "देश और विदेश का टिकट सही दाम पर। PNR आपके WhatsApp पर।", "href": "/services#tickets", "img": "wing-800.webp", "pos": "object-center"},
   {"kicker": "UMRAH", "title": "Umrah", "text": "लाइसेंस वाले पार्टनर से वीज़ा, फ़्लाइट, मक्का–मदीना में होटल और गाड़ी।", "href": "/umrah", "img": "kaaba-800.webp", "pos": "object-center"},
-  {"kicker": "AIR TICKET", "title": "Air ticket", "text": "देश और विदेश का टिकट सही दाम पर। PNR आपके WhatsApp पर।", "href": "/services#tickets", "img": "wing-800.webp", "pos": "object-center"},
 ] %}
 {% set more = [
   {"title": "Family visit aur tourist visa", "extra": "Umrah Visa (90 Days)", "extra_time": "12 घंटे के अंदर", "text": "सऊदी में परिवार से मिलने, घूमने या Umrah के लिए वीज़ा – फ़ॉर्म से टिकट तक।", "href": "/services#family", "icon": "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6M2 20c0-3 3-5 6-5s6 2 6 5M16 15c3 0 6 2 6 5", "box": "bg-blue-50 text-brand-blue"},
@@ -19,16 +19,16 @@
   {"title": "Skill test", "centres": "कुशीनगर, गोरखपुर, गोपालगंज, सीवान, लखनऊ, पटना, दिल्ली, मुंबई – पूरे भारत में", "text": "भारत में Skill test की बुकिंग और तैयारी में मदद।", "href": "/services#skill", "icon": "M9 12l2 2 4-4M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z", "box": "bg-orange-50 text-orange-700"},
   {"title": "MOFA aur VFS appointment", "text": "MOFA और VFS (Tasheer) अपॉइंटमेंट – सब समय पर।", "href": "/services#mofa", "icon": "M4 5h16v14H4zM4 9h16M8 3v4M16 3v4M8 13h3", "box": "bg-blue-50 text-brand-blue"},
   {"title": "Visa stamping", "badge": "10 दिन के अंदर", "text": "सऊदी अरब और कुवैत का वीज़ा स्टैम्पिंग – मुंबई और नई दिल्ली से।", "href": "/services#stamping", "icon": "M5 4h14v16H5zM9 9h6M9 13h6M9 17h3", "box": "bg-green-50 text-green-700"},
-  {"title": "Emigration – ECR Passport", "countries": "सऊदी अरब, कुवैत, यूएई (दुबई), बहरीन, क़तर, ओमान", "text": "ECR पासपोर्ट के लिए eMigrate क्लियरेंस।", "href": "/services#stamping", "icon": "M6 3h12v18H6zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6", "box": "bg-violet-50 text-violet-700"},
+  {"title": "Emigration – ECR Passport", "countries": "सऊदी अरब, कुवैत, यूएई (दुबई), बहरीन, क़तर, ओमान", "text": "ECR पासपोर्ट के लिए Emigration क्लियरेंस।", "href": "/services#stamping", "icon": "M6 3h12v18H6zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 17h6", "box": "bg-violet-50 text-violet-700"},
 ] %}
 {% set steps = [
-  ("रजिस्ट्रेशन", "पासपोर्ट लेकर आइए, हम आपकी फ़ाइल खोलते हैं।"),
+  ("रजिस्ट्रेशन", "पासपोर्ट लेकर आइए, हम आपकी फ़ाइल बनाते हैं।"),
   ("GAMCA medical", "मंज़ूर सेंटर पर।"),
   ("Skill test", "कुछ काम वालों के लिए, भारत में।"),
-  ("MOFA aur VFS appointment", "फ़ॉर्म और उंगलियों के निशान।"),
-  ("Visa stamping", "मुंबई या नई दिल्ली से।"),
-  ("Emigration", "ECR पासपोर्ट के लिए eMigrate।"),
-  ("Air ticket", "टिकट, सामान की लिस्ट और सफ़र।"),
+  ("MOFA aur VFS appointment", "MOFA और VFS (Tasheer) अपॉइंटमेंट – सब समय पर।"),
+  ("Visa stamping", "मुंबई और नई दिल्ली से।"),
+  ("Emigration", "ECR पासपोर्ट के लिए Emigration।"),
+  ("Air ticket", "Confirm ticket, Group ticket, System fare पर डिस्काउंट।"),
 ] %}
 {% set faqs = [
   ("शुरू करने के लिए क्या लाना है?", "असली पासपोर्ट (कम से कम 6 महीने बाक़ी हो), सफ़ेद बैकग्राउंड वाली पासपोर्ट साइज़ फ़ोटो और आपका मोबाइल नंबर। आपके वीज़ा के लिए कुछ और चाहिए तो हम बता देंगे।"),
@@ -50,15 +50,17 @@
       <span class="self-start inline-flex items-center gap-2 rounded-full bg-white/10 border border-white/20 backdrop-blur px-3 py-1.5 text-sm font-semibold text-blue-50">
         {{ icon('pin', 'icon-sm text-brand-orange') }} कसया, कुशीनगर · सऊदी अरब और सभी गल्फ़ देश</span>
       <h1 class="font-display text-[clamp(2.1rem,7.5vw,3.4rem)] font-bold leading-[1.2]">आपका गल्फ़ का सफ़र,<br><span class="bg-gradient-to-r from-brand-orange to-[#FFCB45] bg-clip-text text-transparent">शुरू से आख़िर तक हमारी ज़िम्मेदारी।</span></h1>
-      <p class="text-lg text-blue-100 leading-relaxed max-w-xl">Work visa, Umrah, GAMCA medical, Skill test, Air ticket – सब काम कसया के एक ही ऑफ़िस से। हर काम होने पर WhatsApp पर ख़बर मिलती है।</p>
+      <p class="text-lg text-blue-100 leading-relaxed max-w-xl">Work visa, Umrah, GAMCA medical, Skill test, Air ticket – सब काम कसया (कुशीनगर) के एक ही ऑफ़िस से। हर काम होने पर WhatsApp पर ख़बर मिलती है।</p>
       <div class="grid grid-cols-2 gap-3 pt-1 sm:flex sm:flex-wrap">
         <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-green-500 text-white font-semibold shadow-lg shadow-green-900/30 hover:bg-green-600">{{ icon('whatsapp', 'icon-sm') }} WhatsApp कीजिए</a>
         <a href="tel:+91{{ biz.phones[0] | replace(' ', '') }}" class="h-12 inline-flex items-center justify-center gap-2 whitespace-nowrap px-3 sm:px-6 rounded-xl bg-white text-brand-navy font-semibold hover:bg-blue-50">{{ icon('phone', 'icon-sm') }} <span class="sm:hidden">कॉल कीजिए</span><span class="hidden sm:inline">कॉल {{ biz.phones[0] }}</span></a>
         <a href="#enquiry" class="col-span-2 h-12 inline-flex items-center justify-center px-6 rounded-xl border border-white/40 text-white font-semibold hover:bg-white/10">अपना सवाल भेजिए</a>
       </div>
-      <a href="#office" class="self-start inline-flex items-center gap-2 min-h-11 text-sm font-medium text-blue-50 hover:text-white">
+      <span class="self-start inline-flex items-center gap-2 rounded-full bg-green-500/15 border border-green-400/40 px-3 py-1.5 text-sm font-semibold text-green-100">
+        <span class="grid place-items-center w-6 h-6 rounded-full bg-green-500 text-white">{{ icon('phone', 'icon-sm') }}</span>कॉल और WhatsApp – 24 घंटे उपलब्ध</span>
+      <a href="#office" class="-mt-3 self-start inline-flex items-center gap-2 min-h-11 text-sm font-medium text-blue-50 hover:text-white">
         <span class="relative flex w-2.5 h-2.5"><span class="absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-70 motion-safe:animate-ping"></span><span class="relative inline-flex w-2.5 h-2.5 rounded-full bg-green-400"></span></span>
-        ऑफ़िस: {{ biz.hours or 'कसया' }} · हिताशी हॉस्पिटल के पास, कसया {{ icon('arrow-right', 'icon-sm') }}</a>
+        ऑफ़िस: {{ biz.hours or 'कसया (कुशीनगर)' }} · हितेषी हॉस्पिटल के पास, कसया (कुशीनगर) {{ icon('arrow-right', 'icon-sm') }}</a>
     </div>
 
     {# Example of a tracked file – an illustration, not a real customer #}
@@ -79,7 +81,7 @@
       </div>
       <div class="relative -mt-4 ml-6 mr-2 sm:ml-12 rounded-2xl rounded-tl-sm bg-[#DCF8C6] p-3 text-sm text-slate-800 shadow-xl shadow-black/20">
         <span class="block text-[11px] font-semibold text-green-800">WhatsApp · Noor Travels Services</span>
-        अस्सलामु अलैकुम, आपका Skill test पास हो गया। अगला कदम: Visa stamping, मुंबई।</div>
+        अस्सलामु अलैकुम, आपका Medical पास हो गया। अगला कदम: Visa stamping, मुंबई और नई दिल्ली।</div>
     </div>
   </div>
 
@@ -105,6 +107,7 @@
       <span class="text-xs font-bold tracking-[0.12em] text-brand-orange">{{ s.kicker }}</span>
       <span class="mt-1 font-display text-2xl font-semibold leading-tight">{{ s.title }}</span>
       <span class="mt-2 text-[15px] text-blue-100 leading-relaxed">{{ s.text }}</span>
+      {% if s.tags %}<span class="mt-3 flex flex-wrap gap-1.5">{% for tg in s.tags %}<span class="inline-flex items-center gap-1 rounded-full bg-white/15 border border-white/25 backdrop-blur px-2.5 py-1 text-xs font-semibold">{{ icon('check', 'icon-sm text-brand-orange') }}{{ tg }}</span>{% endfor %}</span>{% endif %}
       <span class="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold">और जानिए {{ icon('arrow-right', 'icon-sm transition group-hover:translate-x-1') }}</span>
     </a>
     {% endfor %}
@@ -201,7 +204,7 @@
     <div class="max-w-xl p-6 sm:p-12 flex flex-col gap-3">
       <span class="text-xs font-bold tracking-[0.12em] text-brand-orange">UMRAH</span>
       <h2 class="font-display text-[clamp(1.7rem,4.5vw,2.5rem)] font-semibold leading-snug">Umrah का इंतज़ाम, जान-पहचान वालों के साथ</h2>
-      <p class="text-amber-50/90 leading-relaxed">सऊदी सरकार से लाइसेंस वाले पार्टनर से वीज़ा, फ़्लाइट, मक्का और मदीना में होटल और गाड़ी – सब कसया से।</p>
+      <p class="text-amber-50/90 leading-relaxed">सऊदी सरकार से लाइसेंस वाले पार्टनर से वीज़ा, फ़्लाइट, मक्का और मदीना में होटल और गाड़ी – सब कसया (कुशीनगर) से।</p>
       <div class="flex flex-wrap gap-3 pt-2">
         <a href="/umrah" class="h-12 inline-flex items-center gap-2 px-5 rounded-xl bg-white text-[#3B220E] font-semibold hover:bg-amber-50">Umrah की पूरी जानकारी {{ icon('arrow-right', 'icon-sm') }}</a>
         <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-xl border border-white/40 font-semibold hover:bg-white/10">{{ icon('whatsapp', 'icon-sm') }} पैकेज पूछिए</a>
@@ -230,10 +233,10 @@
     <div class="p-6 sm:p-10 flex flex-col gap-5">
       <span class="text-sm font-bold text-brand-orange">ऑफ़िस आइए</span>
       <h2 class="font-display text-[clamp(1.7rem,4vw,2.4rem)] font-semibold leading-snug">आज ही ऑफ़िस आइए – आमने-सामने बात कीजिए</h2>
-      <p class="text-blue-100 leading-relaxed">पासपोर्ट लेकर आइए। आपके काम के सारे कदम और पूरा ख़र्च पहले ही बता दिया जाता है। रजिस्ट्रेशन होते ही फ़ाइल खुल जाती है और फ़ाइल नंबर आपके WhatsApp पर आ जाता है।</p>
+      <p class="text-blue-100 leading-relaxed">पासपोर्ट लेकर आइए। आपके काम के सारे कदम और पूरा ख़र्च पहले ही बता दिया जाता है। रजिस्ट्रेशन होते ही फ़ाइल बन जाती है और फ़ाइल नंबर आपके WhatsApp पर आ जाता है।</p>
       <dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('pin') }}</span><div><dt class="text-blue-200 text-xs font-bold">पता</dt><dd class="mt-1 font-semibold leading-relaxed">गोरखपुर रोड, हिताशी हॉस्पिटल के पास, कसया, ज़िला कुशीनगर</dd><dd class="mt-1 text-xs text-blue-200 leading-relaxed">{{ biz.address }}</dd></div></div>
-        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('clock') }}</span><div><dt class="text-blue-200 text-xs font-bold">समय</dt><dd class="mt-1 font-display text-xl font-semibold">{{ biz.hours or 'कॉल करके पूछिए' }}</dd></div></div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('pin') }}</span><div><dt class="text-blue-200 text-xs font-bold">पता</dt><dd class="mt-1 font-semibold leading-relaxed">गोरखपुर रोड, हितेषी हॉस्पिटल के पास, कसया, ज़िला कुशीनगर</dd><dd class="mt-1 text-xs text-blue-200 leading-relaxed">{{ biz.address }}</dd></div></div>
+        <div class="rounded-2xl bg-white/5 border border-white/10 p-4 flex gap-3"><span class="text-brand-orange">{{ icon('clock') }}</span><div><dt class="text-blue-200 text-xs font-bold">समय</dt><dd class="mt-1 font-display text-xl font-semibold">{{ biz.hours or 'कॉल करके पूछिए' }}</dd><dd class="mt-2 flex items-start gap-1.5 rounded-xl bg-green-500/20 px-2.5 py-1.5 text-xs font-semibold leading-snug text-green-100">{{ icon('phone', 'icon-sm shrink-0') }}<span>कॉल और WhatsApp – <span class="whitespace-nowrap">24 घंटे उपलब्ध</span></span></dd></div></div>
       </dl>
       <div class="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
         <a href="{{ biz.maps }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center justify-center gap-2 px-5 rounded-xl bg-brand-red text-white font-semibold hover:bg-brand-red/90">{{ icon('pin', 'icon-sm') }} नक़्शे में रास्ता देखिए</a>

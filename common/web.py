@@ -17,7 +17,7 @@ templates = Jinja2Templates(directory="templates")
 BUSINESS = {
     "name": "Noor Travels Services",
     "short": "NTS",
-    "address": "Gorakhpur Road, Near Hitashi Hospital, Kasia, Distt. Kushinagar, U.P. 274402",
+    "address": "Gorakhpur Road, Near Hiteshi Hospital, Kasia, Distt. Kushinagar, U.P. 274402",
     # first number = main "Call" button; comma-separated in .env
     "phones": [p.strip() for p in os.getenv("OFFICE_PHONES", "88819 51234, 88819 61234, 99844 14350").split(",") if p.strip()],
     "whatsapp": os.getenv("OFFICE_WHATSAPP", "918881951234"),
@@ -26,7 +26,7 @@ BUSINESS = {
     # Open questions in SRS 10 – left empty until the office confirms them (FR-15.4, no invented data)
     "email": os.getenv("OFFICE_EMAIL", ""),
     "hours": os.getenv("OFFICE_HOURS", ""),
-    "gstin": os.getenv("OFFICE_GSTIN", ""),
+    "gstin": os.getenv("OFFICE_GSTIN") or "09ETMPK5110A1ZZ",
     "ra_licence": os.getenv("OFFICE_RA_LICENCE", ""),
     "site_url": os.getenv("SITE_URL", "").rstrip("/"),
     "maps": "https://www.google.com/maps/search/?api=1&query=Noor+Travels+Services+Gorakhpur+Road+Kasia+Kushinagar",

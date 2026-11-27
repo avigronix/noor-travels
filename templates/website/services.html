@@ -3,11 +3,11 @@
 {% import "website/_macros.html" as m %}
 {% import "website/_trades.html" as t with context %}
 {% block title %}Services – work visa, GAMCA, skill test, Umrah, tickets · {{ biz.name }}{% endblock %}
-{% block description %}Saudi & Gulf work visa all process, GAMCA medical, skill test, MOFA & VFS, visa stamping & emigration, family and tourist visas, air tickets – Noor Travels Services, Kasia.{% endblock %}
+{% block description %}Saudi & Gulf work visa all process, GAMCA medical, skill test, MOFA & VFS, visa stamping & emigration, family and tourist visas, air tickets – Noor Travels Services, Kasia (Kushinagar).{% endblock %}
 {% block content %}
 {% set list = [
   ("work", "Saudi aur Gulf work visa – poora process", "पूरा काम", "bg-red-50 text-red-700", "गल्फ़ में आपकी कंपनी ने वीज़ा भेज दिया है? भारत में होने वाला हर काम हम करवाते हैं, और हर काम की तारीख़, समय और जगह आपको पहले से बताते हैं।",
-    ["वीज़ा और कंपनी (sponsor) की जानकारी की जाँच", "GAMCA medical, Skill test, MOFA और VFS की बुकिंग", "मुंबई या नई दिल्ली से Visa stamping", "नौकरी का कॉन्ट्रैक्ट और Emigration", "टिकट और सफ़र वाले दिन की लिस्ट"],
+    ["वीज़ा और कंपनी (sponsor) की जानकारी की जाँच", "GAMCA medical, Skill test, MOFA और VFS की बुकिंग", "मुंबई और नई दिल्ली से Visa stamping", "नौकरी का कॉन्ट्रैक्ट और Emigration", "टिकट और सफ़र वाले दिन की लिस्ट"],
     ["असली पासपोर्ट (कम से कम 6 महीने बाक़ी हो)", "कंपनी का भेजा हुआ वीज़ा", "पासपोर्ट साइज़ फ़ोटो, सफ़ेद बैकग्राउंड"]),
   ("medical", "GAMCA medical", "मेडिकल", "bg-teal-50 text-teal-700", "गल्फ़ जाने से पहले का मेडिकल Wafid (पहले नाम GAMCA) से मंज़ूर सेंटर पर होता है। हम अपॉइंटमेंट बुक करते हैं, याद दिलाते हैं और रिज़ल्ट पर नज़र रखते हैं।",
     ["मंज़ूर सेंटर पर अपॉइंटमेंट (लखनऊ, पटना और दूसरे शहर)", "एक दिन पहले शाम को याद दिलाना", "ज़रूरत हो तो दोबारा टेस्ट जल्दी बुक"],
@@ -15,17 +15,17 @@
   ("skill", "Skill test", "Skill test", "bg-orange-50 text-orange-700", "कई काम (trade) वालों को वीज़ा से पहले भारत में Skill test पास करना होता है। हम टेस्ट बुक करते हैं और आपको उसके लिए तैयार रखते हैं।",
     ["सेंटर: कुशीनगर, गोरखपुर, गोपालगंज, सीवान, लखनऊ, पटना, दिल्ली, मुंबई – पूरे भारत में", "टेस्ट सेंटर और तारीख़ की बुकिंग", "क्या ले जाना है, WhatsApp पर", "तारीख़ बदले तो नई अपॉइंटमेंट हम करवाते हैं"],
     ["असली पासपोर्ट", "टेस्ट बुकिंग की पर्ची", "काम का सर्टिफ़िकेट (अगर है)"]),
-  ("mofa", "MOFA aur VFS appointment", "अपॉइंटमेंट", "bg-blue-50 text-[#005A94]", "MOFA का फ़ॉर्म हम तैयार करते हैं और Tasheer / VFS सेंटर पर उंगलियों के निशान (biometrics) की अपॉइंटमेंट बुक करते हैं।",
-    ["MOFA मेल और नंबर फ़ाइल में सुरक्षित", "लखनऊ, पटना या पास के शहर में VFS अपॉइंटमेंट", "जाने से पहले काग़ज़ों की लिस्ट"],
+  ("mofa", "MOFA aur VFS appointment", "अपॉइंटमेंट", "bg-blue-50 text-[#005A94]", "MOFA और VFS (Tasheer) अपॉइंटमेंट – सब समय पर। फ़ॉर्म हम तैयार करते हैं और सेंटर पर अपॉइंटमेंट बुक करते हैं।",
+    ["MOFA और VFS (Tasheer) अपॉइंटमेंट समय पर", "लखनऊ, पटना या पास के शहर में VFS अपॉइंटमेंट", "जाने से पहले काग़ज़ों की लिस्ट"],
     ["असली पासपोर्ट", "मेडिकल रिपोर्ट", "VFS अपॉइंटमेंट लेटर"]),
-  ("stamping", "Visa stamping aur emigration", "स्टैम्पिंग", "bg-green-50 text-green-700", "स्टैम्पिंग के लिए आपका पासपोर्ट मुंबई या नई दिल्ली जाता है और वापस आता है – हर लेन-देन लिखा जाता है। ECR पासपोर्ट का Emigration eMigrate पर होता है।",
-    ["कूरियर आने-जाने दोनों तरफ़ नज़र", "वीज़ा लगते ही उसी दिन WhatsApp मैसेज", "ECR पासपोर्ट के लिए eMigrate"],
+  ("stamping", "Visa stamping aur emigration", "स्टैम्पिंग", "bg-green-50 text-green-700", "स्टैम्पिंग के लिए आपका पासपोर्ट मुंबई और नई दिल्ली जाता है और वापस आता है – हर लेन-देन लिखा जाता है। ECR पासपोर्ट का Emigration भी हम करवाते हैं।",
+    ["कूरियर आने-जाने दोनों तरफ़ नज़र", "वीज़ा लगते ही उसी दिन WhatsApp मैसेज", "ECR पासपोर्ट के लिए Emigration"],
     ["असली पासपोर्ट", "साइन किया हुआ नौकरी का कॉन्ट्रैक्ट", "GAMCA medical और Skill test का रिज़ल्ट"]),
   ("family", "Family visit aur tourist visa", "घूमने / मिलने का वीज़ा", "bg-blue-50 text-[#005A94]", "सऊदी में रहने वाले परिवार से मिलने जाना है, या घूमने जाना है? फ़ॉर्म, VFS अपॉइंटमेंट और फ़्लाइट – सब हम करवाते हैं।",
     ["Sponsor की MOFA पर्ची में मदद", "फ़ॉर्म और फ़ोटो, जैसा ज़रूरी हो", "VFS और टिकट"],
     ["असली पासपोर्ट", "सफ़ेद बैकग्राउंड वाली 2 फ़ोटो", "Sponsor की MOFA पर्ची और इक़ामा की कॉपी (family visa के लिए)"]),
   ("tickets", "Air ticket", "टिकट", "bg-red-50 text-red-700", "देश और विदेश का टिकट – गल्फ़ जाने और घर वापस आने के लिए – सही दाम पर, उसी दिन बुकिंग।",
-    ["सबसे अच्छा किराया और समय", "PNR और फ़्लाइट की जानकारी WhatsApp पर", "सफ़र वाले दिन याद दिलाना"],
+    ["Confirm ticket", "Group ticket", "System fare पर डिस्काउंट", "सबसे अच्छा किराया और समय", "PNR और फ़्लाइट की जानकारी WhatsApp पर", "सफ़र वाले दिन याद दिलाना"],
     ["पासपोर्ट (विदेश जाने के लिए)", "सफ़र की तारीख़ और कहाँ से कहाँ", "WhatsApp वाला मोबाइल नंबर"]),
 ] %}
 

@@ -1,14 +1,14 @@
 {# Design reference: docs/design/SiteAbout.dc.html. Placeholders are open questions in SRS 10 (FR-15.4). #}
 {% extends "layouts/site.html" %}
 {% import "website/_macros.html" as m %}
-{% block title %}About us · {{ biz.name }}, Kasia{% endblock %}
-{% block description %}Noor Travels Services, Gorakhpur Road, Kasia – helping families from Kushinagar, Bihar and Jharkhand go to the Gulf for work, family visits and Umrah.{% endblock %}
+{% block title %}About us · {{ biz.name }}, Kasia (Kushinagar){% endblock %}
+{% block description %}Noor Travels Services, Gorakhpur Road, Kasia (Kushinagar) – helping families from Kushinagar, Bihar and Jharkhand go to the Gulf for work, family visits and Umrah.{% endblock %}
 {% block content %}
 <section class="bg-[#F5F8FC] border-b border-slate-200">
   <div class="max-w-[1200px] mx-auto px-4 py-12 sm:py-16 grid grid-cols-1 gap-8 lg:grid-cols-[1.6fr_1fr] items-center">
     <div class="flex flex-col gap-3">
       {{ m.kicker("हमारे बारे में") }}
-      <h1 class="font-display text-[clamp(1.9rem,5vw,2.75rem)] font-bold leading-[1.12] text-brand-navy">कसया का ऑफ़िस, जो लोगों को गल्फ़ भेजता है – और उनका पासपोर्ट सुरक्षित वापस लाता है।</h1>
+      <h1 class="font-display text-[clamp(1.9rem,5vw,2.75rem)] font-bold leading-[1.12] text-brand-navy">कसया (कुशीनगर) का ऑफ़िस, जो लोगों को गल्फ़ भेजता है – और उनका पासपोर्ट सुरक्षित वापस लाता है।</h1>
       <p class="text-lg text-slate-600 leading-relaxed">नूर ट्रैवल्स सर्विसेज़ कुशीनगर और आस-पास के उत्तर प्रदेश, बिहार और झारखंड के लोगों को सऊदी अरब और गल्फ़ में नौकरी, परिवार से मिलने या Umrah के लिए भेजने में मदद करता है।</p>
     </div>
     <div class="rounded-3xl bg-white border border-slate-200 p-8 grid place-items-center"><img src="{{ asset('img/logo-md.webp') }}" alt="Noor Travels Services logo" class="max-h-28 w-auto"></div>
