@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, Request
 
 from common.auth import require_user
 from common.db import fetch_all, fetch_one, paginate
-from common.stages import CITIES, DOCUMENTS
+from common.stages import CITIES, DOCUMENTS, SKILL_CITIES
 from common.web import pager, render
 
 router = APIRouter(prefix="/app/appointments", tags=["appointments"])
@@ -74,7 +74,7 @@ def appointment_list(request: Request, day: str = "week", start: str = "", type:
     tpl = fetch_one("SELECT body_en FROM message_templates WHERE trigger = 'appointment_reminder'")
     return render(request, "appointments/list.html", {
         "result": result, "days": days, "day": day, "first": first, "last": last, "today": today, "tomorrow": today + timedelta(days=1),
-        "type": type, "city": city, "types": TYPES, "cities": [c for c in CITIES if c], "missed": missed,
+        "type": type, "city": city, "types": TYPES, "cities": list(dict.fromkeys(c for c in CITIES + SKILL_CITIES if c)), "missed": missed,
         "preview": tpl and tpl["body_en"], "docs": DOCUMENTS, "active": "appointments",
         "filters_on": sum(1 for x in (type, city) if x),
         "prev": first - timedelta(days=7), "next": first + timedelta(days=7),

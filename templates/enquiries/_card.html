@@ -1,12 +1,12 @@
 {% from "partials/_fields.html" import pill %}
 <article id="enq-{{ e.id }}" class="card p-4 flex flex-col gap-2">
-  <div class="flex justify-between gap-2"><span><span class="font-semibold text-brand-navy">{{ e.name }}</span><span class="block text-sm text-slate-500">{{ e.mobile }} · {{ e.created_at | dmy(true) }}</span></span>
+  <div class="flex justify-between gap-2"><span><span class="font-semibold text-brand-navy">{{ e.name }}</span><span class="block text-sm text-slate-500">{{ e.mobile | phone }} · {{ e.created_at | dmy(true) }}</span></span>
     {{ pill(dict(statuses)[e.status], {"new": "red", "follow_up": "amber", "converted": "green"}.get(e.status, "slate")) }}</div>
   <p class="text-sm"><strong>{{ e.service or 'General enquiry' }}</strong>{% if e.message %} – {{ e.message }}{% endif %}</p>
   {% if e.note %}<p class="text-xs text-slate-500">Note: {{ e.note }}</p>{% endif %}
   {% if e.customer_id %}<a href="/app/customers/{{ e.customer_id }}" class="text-sm text-brand-blue">Customer profile →</a>{% endif %}
   <div class="flex flex-wrap gap-2 pt-1">
-    <a href="tel:{{ e.mobile }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Call</a>
+    <a href="tel:{{ e.mobile | phone | replace(' ', '') }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Call</a>
     <a href="{{ wa_link(e.mobile, 'Hello ' ~ e.name.split(' ')[0] ~ ', this is Noor Travels Services, Kasia, about your ' ~ (e.service or 'enquiry') ~ ' enquiry.') }}" target="_blank" rel="noopener" class="h-10 inline-flex items-center px-3 rounded-lg bg-green-600 text-white text-sm font-semibold">WhatsApp</a>
     {% if user.role != 'accountant' and e.status in ('new', 'follow_up') %}
     <a href="/app/files/new?enquiry_id={{ e.id }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-sm font-semibold">→ Registration</a>

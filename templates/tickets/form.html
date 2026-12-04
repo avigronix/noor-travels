@@ -15,7 +15,7 @@
   <section class="card p-4 sm:p-5">
     <h2 class="font-semibold mb-3">Passengers</h2>
     {% if edit %}
-    <ul class="flex flex-col gap-1 text-sm">{% for p in pax %}<li><a href="/app/customers/{{ p.id }}" class="font-semibold text-brand-navy">{{ p.name }}</a> · {{ p.passport_no or 'no passport' }} · {{ p.mobile }}</li>{% endfor %}</ul>
+    <ul class="flex flex-col gap-1 text-sm">{% for p in pax %}<li><a href="/app/customers/{{ p.id }}" class="font-semibold text-brand-navy">{{ p.name }}</a> · {{ p.passport_no or 'no passport' }} · {{ p.mobile | phone }}</li>{% endfor %}</ul>
     <p class="mt-2 text-xs text-slate-500">Passengers are fixed once booked; cancel and re-book to change them.</p>
     {% else %}
     <div id="pax-rows" class="flex flex-col gap-3">{% for p in pax %}{% include "tickets/_pax_row.html" %}{% endfor %}</div>
@@ -27,8 +27,11 @@
     <h2 class="font-semibold mb-3">Flight</h2>
     <div id="leg-rows" class="flex flex-col gap-3">{% for l in legs %}{% set removable = not loop.first %}{% include "tickets/_leg_row.html" %}{% endfor %}</div>
     <button type="button" hx-get="/app/tickets/row?kind=leg" hx-target="#leg-rows" hx-swap="beforeend" class="mt-3 min-h-11 px-3 rounded-lg border border-slate-300 text-sm font-semibold">+ Add connecting flight / return</button>
-    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {{ input("airline", "Airline", v.airline, placeholder="e.g. 6E IndiGo") }}
+    {# From / To pick list (code + city) and names used by app.js for the hints under each box #}
+    <datalist id="airports">{% for code, a in AIRPORTS.items() %}<option value="{{ code }}">{{ a[0] }} – {{ a[1] }}, {{ a[2] }}</option>{% endfor %}</datalist>
+    <script type="application/json" id="airport-names">{{ AIRPORTS | tojson }}</script>
+    <script type="application/json" id="airline-names">{{ AIRLINES | tojson }}</script>
+    <div class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
       {% set sup = [] %}{% for s in suppliers %}{% set _ = sup.append((s.id, s.name)) %}{% endfor %}
       {% set default_sup = (suppliers | selectattr('name', 'equalto', 'Akbar Travels') | map(attribute='id') | first) %}
       {{ select("supplier_id", "Booked through", sup, v.supplier_id or default_sup, blank="Airline website / other") }}
@@ -64,4 +67,5 @@
     {{ btn('Save changes' if edit else 'Save ticket', cls="flex-1 md:flex-none") }}
   </div>
 </form>
+{% if not edit %}{% include "partials/_passport_scan.html" %}{% endif %}
 {% endblock %}

@@ -13,7 +13,7 @@
     </div>
     <div>
       <h1 class="page-title">{{ c.name }}</h1>
-      <p class="text-sm text-slate-500"><a href="tel:{{ c.mobile }}" class="text-brand-blue">{{ c.mobile }}</a> · Passport <span class="font-mono">{{ c.passport_no or '—' }}</span> (exp. {{ c.passport_expiry | dmy }})</p>
+      <p class="text-sm text-slate-500"><a href="tel:{{ c.mobile | phone | replace(' ', '') }}" class="text-brand-blue">{{ c.mobile | phone }}</a> · Passport <span class="font-mono">{{ c.passport_no or '—' }}</span> (exp. {{ c.passport_expiry | dmy }})</p>
       <div class="mt-1 flex flex-wrap gap-1.5">{% if c.ecr %}{{ pill(c.ecr, 'amber' if c.ecr == 'ECR' else 'slate') }}{% endif %}{% if not c.whatsapp_consent %}{{ pill('No WhatsApp consent', 'red') }}{% endif %}</div>
     </div>
   </div>

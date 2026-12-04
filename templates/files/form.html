@@ -2,9 +2,10 @@
    Every service section is rendered once and shown/hidden by its checkbox (app.js), so Undo can restore
    the typed values client-side; the server saves only the ticked services. #}
 {% extends "layouts/app.html" %}
-{% from "partials/_fields.html" import input, select, btn %}
+{% from "partials/_fields.html" import input, select, btn, mobile_input %}
 {% set edit = mode == 'edit' %}
 {% block page_title %}{{ 'Edit #' ~ f.serial_no if edit else 'New registration' }}{% endblock %}
+{% import "website/_trades.html" as trades %}
 {% block content %}
 {% set e = errors %}
 <p class="text-sm text-slate-500"><a href="/app/files" class="text-brand-blue">All files</a> /
@@ -12,7 +13,7 @@
 <h1 class="mt-1 page-title">{{ 'Edit profile – ' ~ c.name ~ ' #' ~ f.serial_no if edit else 'New registration' }}</h1>
 <p class="text-sm text-slate-600 mb-5">
   {% if edit %}Same form as registration. Services with a completed stage are locked.
-  {% else %}File number #{{ next_serial }} is given automatically. Fields with * are required.{% endif %}
+  {% else %}Next file number is #{{ next_serial }} – change it below only for an old register file. Fields with * are required.{% endif %}
   Only ticket? Use <a href="/app/tickets/new" class="text-brand-blue font-medium">Tickets</a> instead.</p>
 
 {% if e %}<div role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><strong>Please check the highlighted fields.</strong>{% if e.policy %} {{ e.policy }}{% endif %}</div>{% endif %}
@@ -23,24 +24,54 @@
   <input type="hidden" name="customer_id" value="{{ c.id or (v.customer_id if v else '') or '' }}">
   <input type="hidden" name="enquiry_id" value="{{ v.enquiry_id or '' }}">
 
-  {# ---------- 1. Customer & passport ---------- #}
+  {# Skill test trade picker: the office's trade list with test codes (same list as the website) #}
+  <datalist id="trade-names">
+    {% for _g, _b, _i, _p, items in trades.trade_groups %}{% for en, hi, code, _ic in items %}<option value="{{ en }}">{{ hi }}</option>{% endfor %}{% endfor %}
+  </datalist>
+  <datalist id="skill-trades">
+    {% for _g, _b, _i, _p, items in trades.trade_groups %}{% for en, hi, code, _ic in items %}<option value="{{ en }} – {{ code }}">{{ hi }}</option>{% endfor %}{% endfor %}
+  </datalist>
+
+  {# ---------- File number: automatic, or typed for an old paper-register file (FR-1.1) ---------- #}
   <section class="card p-4 sm:p-6">
-    <h2 class="font-display text-lg font-semibold text-brand-navy mb-4">1. Customer &amp; passport</h2>
-    <div class="flex items-center gap-3 mb-4">
-      <div class="grid place-items-center w-14 h-14 rounded-full bg-brand-navy/10 text-brand-navy font-bold overflow-hidden" aria-hidden="true">
-        {% if c.photo %}<img src="/app/uploads/{{ c.photo }}" alt="" class="w-full h-full object-cover">{% else %}{{ (c.name or '?')[:1] | upper }}{% endif %}
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-end">
+      {{ input("serial_no", "File number", v.serial_no or (f.serial_no if edit else next_serial), e.serial_no,
+               attrs='inputmode="numeric" maxlength="7" autocomplete="off"') }}
+      <p class="text-sm text-slate-500 pb-1">
+        {% if edit %}Change only to correct a mistake – the number must not belong to another file.
+        {% else %}Leave <strong>#{{ next_serial }}</strong> for a new file. For an old register file (e.g. 4480) type its number.{% endif %}
+        {% if user.role == 'owner' %}<a href="/app/settings#money" class="text-brand-blue font-medium whitespace-nowrap">Change the next number →</a>{% endif %}
+      </p>
+    </div>
+  </section>
+
+  {# ---------- 1. Customer & passport ---------- #}
+  <section class="card p-4 sm:p-6" data-pp-scope="file">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="font-display text-lg font-semibold text-brand-navy">1. Customer &amp; passport</h2>
+      <button type="button" data-pp-scan class="h-11 inline-flex items-center gap-2 px-4 rounded-lg bg-brand-orange text-brand-navy text-sm font-semibold shadow-sm hover:brightness-95 disabled:opacity-60">{{ icon('passport', 'icon-sm') }} Scan passport</button>
+    </div>
+    {# Photo: app.js shrinks big phone photos before upload and shows the preview at once (FR-1.5) #}
+    {% set kept = (v.photo_saved if v else '') or '' %}
+    {% set shown = kept or c.photo %}
+    <div data-photo-field class="flex flex-wrap items-center gap-3 mb-4">
+      <div class="grid place-items-center w-16 h-16 rounded-full bg-brand-navy/10 text-brand-navy text-xl font-bold overflow-hidden ring-2 ring-white shadow">
+        <img data-photo-preview src="{{ '/app/uploads/' ~ shown if shown else '' }}" alt="Profile photo" class="w-full h-full object-cover" {{ '' if shown else 'hidden' }}>
+        <span data-photo-placeholder {{ 'hidden' if shown }} aria-hidden="true">{{ (c.name or '?')[:1] | upper }}</span>
       </div>
-      <label class="min-h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold cursor-pointer hover:bg-slate-50">
-        Add profile photo (optional)<input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="sr-only">
+      <label class="min-h-11 inline-flex items-center gap-2 px-3 rounded-lg border border-slate-300 text-sm font-semibold cursor-pointer hover:bg-slate-50 focus-within:ring-2 focus-within:ring-brand-blue">
+        {{ icon('plus', 'icon-sm') }} <span data-photo-label>{{ 'Change photo' if shown else 'Add profile photo (optional)' }}</span>
+        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-max-side="1600" class="sr-only">
       </label>
-      {% if e.photo %}<span class="text-xs text-red-700">{{ e.photo }}</span>{% endif %}
+      <input type="hidden" name="photo_saved" value="{{ kept }}">
+      <span data-photo-note class="text-xs {{ 'text-red-700' if e.photo else 'text-slate-500' }}">{% if e.photo %}{{ e.photo }}{% elif kept %}Photo kept from your last try.{% endif %}</span>
     </div>
     {% set lk = 'hx-get="/app/files/lookup" hx-trigger="input changed delay:600ms, change" hx-target="#lookup" hx-include="[name=passport_no],[name=mobile],[name=passport_expiry],[name=expected_travel],[name=customer_id]"' %}
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {{ input("name", "Full name (as on passport)", c.name, e.name, required=true, attrs='autocomplete="off"') }}
       {{ input("father_name", "Father's name", c.father_name, e.father_name, required=true) }}
       {{ input("dob", "Date of birth", c.dob, e.dob, type="date", required=true) }}
-      {{ input("mobile", "Mobile (WhatsApp)", c.mobile, e.mobile, type="tel", required=true, attrs='inputmode="numeric" maxlength="14" ' ~ lk) }}
+      {{ mobile_input("mobile", "Mobile (WhatsApp)", c.mobile, e.mobile, required=true, cc=v.mobile_cc, attrs=lk) }}
       {{ input("passport_no", "Passport number", c.passport_no, e.passport_no, required=true, attrs='autocapitalize="characters" maxlength="12" ' ~ lk) }}
       {{ input("passport_expiry", "Passport expiry", c.passport_expiry, e.passport_expiry, type="date", required=true, attrs=lk) }}
       <div id="lookup" class="sm:col-span-2 lg:col-span-3 empty:hidden">{% if edit %}<p class="text-sm text-slate-500">Linked to customer profile – <a class="text-brand-blue" href="/app/customers/{{ c.id }}">open profile</a></p>{% endif %}</div>
@@ -48,14 +79,18 @@
       {{ input("passport_place", "Place of issue", c.passport_place, placeholder="e.g. Lucknow") }}
       {{ select("ecr", "Passport type", ["ECNR", "ECR"], c.ecr or 'ECR', required=true, attrs='data-ecr') }}
       {{ input("address", "Address (village, post)", c.address, placeholder="Vill. …, Post …") }}
+      {{ input("pin", "PIN", c.pin, e.pin, attrs='inputmode="numeric" maxlength="6" data-pin', hint="District and state fill in from the PIN") }}
       {{ input("district", "District", c.district) }}
       {{ select("state", "State", states, c.state or 'Uttar Pradesh') }}
-      {{ input("pin", "PIN", c.pin, e.pin, attrs='inputmode="numeric" maxlength="6"') }}
-      {{ input("family_mobile", "Family contact mobile", c.family_mobile, e.family_mobile, type="tel") }}
-      {{ input("profession", "Profession", c.profession, placeholder="e.g. House driver") }}
+      {{ mobile_input("family_mobile", "Family contact mobile", c.family_mobile, e.family_mobile, cc=v.family_mobile_cc) }}
+      {{ input("profession", "Profession", c.profession, placeholder="Click to choose, or type",
+               attrs='list="trade-names" autocomplete="off" data-picker data-profession', hint="Fills the Skill test trade") }}
+      {{ select("marital_status", "Married / Unmarried", [("Married", "Married"), ("Unmarried", "Unmarried")], v.marital_status or c.marital_status or '', blank="Select…") }}
       {% set ref_opts = [] %}{% for r in referrers %}{% set _ = ref_opts.append((r.id, r.name ~ (' (' ~ r.place ~ ')' if r.place else ''))) %}{% endfor %}
       {% set _ = ref_opts.append(("new", "+ Add new reference")) %}
       {{ select("referrer_id", "Reference person", ref_opts, v.referrer_id if v.referrer_id is defined else (c.referrer_id or ''), blank="No reference", attrs='data-ref-select') }}
+      {{ select("visa_city", "Visa – Delhi or Mumbai", VISA_CITIES, v.visa_city or '', blank="Select…") }}
+      {{ select("agency", "Agency", FILE_AGENCIES, v.agency or '', blank="Select…") }}
     </div>
     <div data-ref-new class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3 rounded-xl bg-slate-50 p-3" {{ '' if (v.referrer_id == 'new') else 'hidden' }}>
       {{ input("ref_name", "Reference name", v.ref_name, e.ref_name) }}
@@ -128,10 +163,13 @@
     <fieldset {{ 'disabled' if lk }} class="grid gap-3 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
       {% for fk, label, kind, ph in spec.fields %}
         {% if kind is string %}
-          {{ input(key ~ "." ~ fk, label, d.get(fk, ''), type=kind, placeholder=ph,
-                   attrs=('inputmode="numeric" data-cost' if fk in ('cost', 'sell') else '')) }}
+          {% set extra = 'inputmode="numeric" data-cost' if fk in ('cost', 'sell')
+                          else ('list="skill-trades" autocomplete="off" data-picker' if (key, fk) == ('skill_test', 'trade') else '') %}
+          {{ input(key ~ "." ~ fk, label, d.get(fk, ''), type=kind, placeholder=ph, attrs=extra) }}
         {% else %}
-          {{ select(key ~ "." ~ fk, label, kind, d.get(fk, '')) }}
+          {# keep a value saved before the option list changed (e.g. an old city) #}
+          {% set cur = d.get(fk, '') %}
+          {{ select(key ~ "." ~ fk, label, kind if (not cur or cur in kind) else kind + [cur], cur) }}
         {% endif %}
       {% endfor %}
     </fieldset>
@@ -142,10 +180,23 @@
   <section class="card p-4 sm:p-6">
     <h2 class="font-display text-lg font-semibold text-brand-navy mb-4">3. Package{{ '' if edit else ' & advance' }}</h2>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {{ input("service_charge", "Service charge (₹)", (f.service_charge | int) if f.service_charge else (v.service_charge or ''), type="text",
-               attrs='inputmode="numeric" data-service-charge', hint="Within limit of " ~ (cap | inr) ~ " + GST") }}
+      {# Service charge in parts (owner's list). Old files with one amount show it under "Others". #}
+      {% set saved_parts = v.sc_parts if v.sc_parts is defined and v.sc_parts else (f.service_charge_parts or {}) %}
+      {% if not saved_parts and f.service_charge %}{% set saved_parts = {"other": f.service_charge} %}{% endif %}
+      <fieldset class="sm:col-span-2 lg:col-span-4 rounded-xl border border-slate-200 p-3 sm:p-4">
+        <legend class="px-1 text-sm font-semibold text-slate-700">Service charge (₹) <span class="font-normal text-slate-500">– within {{ cap | inr }} + GST</span></legend>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {% for key, label in SERVICE_CHARGE_PARTS %}
+          {% set val = saved_parts.get(key) %}
+          {{ input("sc." ~ key, label, (val | int) if val else '', attrs='inputmode="numeric" placeholder="0" data-sc-part') }}
+          {% endfor %}
+        </div>
+        <p class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm"><span class="text-slate-600">Service charge total</span>
+          <output data-sc-total class="font-semibold text-brand-navy text-right">—</output></p>
+      </fieldset>
       <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Costs of ticked services (auto)
-        <output data-costs class="h-11 flex items-center px-3 rounded-lg border border-slate-200 bg-slate-50 font-semibold">—</output></label>
+        <output data-costs class="h-11 flex items-center px-3 rounded-lg border border-slate-200 bg-slate-50 font-semibold">—</output>
+        <span class="text-xs font-normal text-slate-500">GAMCA medical cost is added only if you fill it.</span></label>
       {% if not edit %}
       {{ input("advance", "Advance received today (₹)", v.advance, e.advance, attrs='inputmode="numeric"') }}
       {% set bank_opts = [] %}{% for b in banks %}{% set _ = bank_opts.append((b.id, b.name)) %}{% endfor %}
@@ -176,7 +227,8 @@
   {# sticky save bar on phones #}
   <div class="fixed lg:static inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:bottom-auto z-30 flex justify-end gap-2 border-t lg:border-0 border-slate-200 bg-white/95 backdrop-blur lg:bg-transparent p-3 lg:p-0 shadow-[0_-6px_16px_-10px_rgb(15_23_42/.25)] lg:shadow-none">
     <a href="{{ '/app/files/' ~ f.id if edit else '/app/files' }}" class="h-11 inline-flex items-center px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Cancel</a>
-    {{ btn('Save changes' if edit else 'Create file #' ~ next_serial, cls="flex-1 md:flex-none") }}
+    {{ btn('Save changes' if edit else 'Create file', cls="flex-1 md:flex-none") }}
   </div>
 </form>
+{% include "partials/_passport_scan.html" %}
 {% endblock %}

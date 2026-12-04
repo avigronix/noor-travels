@@ -1,0 +1,30 @@
+{# "Mark departed" while stages are still open: list them. Staff finish them first; the owner may depart the
+   file anyway with a reason (audit log). routes/files.py mark_departed. #}
+{% extends "partials/_modal.html" %}
+{% block modal_title %}File #{{ f.serial_no }} – not ready to depart{% endblock %}
+{% block modal_sub %}Departed is the last step. These are still open:{% endblock %}
+{% block modal_body %}
+<ul class="mb-4 flex flex-col gap-1.5">
+  {% for b in blockers %}
+  <li class="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-900">
+    <span class="grid place-items-center w-5 h-5 shrink-0 rounded-full border-2 border-amber-500 text-[10px] font-bold">!</span>{{ b }}</li>
+  {% endfor %}
+</ul>
+<p class="text-sm text-slate-600">Mark each one done (or cancel the stages that are not needed), then mark the file departed.</p>
+
+{% if user.role == 'owner' %}
+<form hx-post="/app/files/{{ f.id }}/departed" hx-target="#stages" hx-swap="outerHTML" class="mt-4 flex flex-col gap-3 rounded-xl border border-red-200 bg-red-50/50 p-3">
+  <input type="hidden" name="force" value="1">
+  <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Customer has really left? Owner only – write why
+    <textarea name="reason" rows="2" required minlength="3" maxlength="300" placeholder="e.g. Left on a visit visa through another agent"
+              class="px-3 py-2 rounded-lg border {{ 'border-red-400' if error else 'border-slate-300' }} font-normal">{{ reason }}</textarea>
+    {% if error %}<span class="text-xs text-red-700">{{ error }}</span>{% endif %}</label>
+  <div class="flex flex-wrap justify-end gap-2">
+    <button type="button" data-close-modal class="h-11 px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Close</button>
+    <button class="h-11 px-4 rounded-lg bg-brand-red text-white text-sm font-semibold">Mark departed anyway</button>
+  </div>
+</form>
+{% else %}
+<div class="mt-4 flex justify-end"><button type="button" data-close-modal class="h-11 px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold">OK</button></div>
+{% endif %}
+{% endblock %}

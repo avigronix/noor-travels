@@ -46,11 +46,13 @@
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt class="text-slate-500">Father's name</dt><dd>{{ c.father_name or '—' }}</dd>
         <dt class="text-slate-500">Date of birth</dt><dd>{{ c.dob | dmy }}</dd>
-        <dt class="text-slate-500">Mobile</dt><dd><a href="tel:{{ c.mobile }}" class="text-brand-blue">{{ c.mobile }}</a></dd>
+        <dt class="text-slate-500">Mobile</dt><dd><a href="tel:{{ c.mobile | phone | replace(' ', '') }}" class="text-brand-blue">{{ c.mobile | phone }}</a></dd>
         <dt class="text-slate-500">Passport</dt><dd class="font-mono">{{ c.passport_no or '—' }} · exp. {{ c.passport_expiry | dmy }}</dd>
         <dt class="text-slate-500">Address</dt><dd>{{ [c.address, c.district, c.state, c.pin] | select | join(', ') or '—' }}</dd>
         <dt class="text-slate-500">Handled by</dt><dd>{{ f.staff_name or '—' }}</dd>
-        <dt class="text-slate-500">Reference</dt><dd>{{ c.ref_name or '—' }}{% if c.ref_mobile %} · {{ c.ref_mobile }}{% endif %}</dd>
+        <dt class="text-slate-500">Visa from</dt><dd>{{ f.visa_city or '—' }}</dd>
+        <dt class="text-slate-500">Agency</dt><dd>{{ f.agency or '—' }}</dd>
+        <dt class="text-slate-500">Reference</dt><dd>{{ c.ref_name or '—' }}{% if c.ref_mobile %} · {{ c.ref_mobile | phone }}{% endif %}</dd>
       </dl>
     </section>
 

@@ -15,16 +15,16 @@ from psycopg.types.json import Jsonb
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, stream, transaction, update
 from common.messages import queue_message
-from common.money import FILE_BALANCE_SQL, file_totals, next_receipt_no
+from common.money import FILE_BALANCE_SQL, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
-                           default_costs, default_services, missing_fields, next_serial, next_step,
+                           default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
                            refresh_file_stage, setting, sync_attempt, to_date)
-from common.uploads import save_photo
-from common.web import form_data, num, pager, render
+from common.phones import join_mobile
+from common.uploads import photo_from_form
+from common.web import form_data, inr, num, pager, render
 
 router = APIRouter(prefix="/app/files", tags=["files"])
 WRITE = require_role("owner", "staff")          # accountant is read-only
-STATES = ["Uttar Pradesh", "Bihar", "Jharkhand", "West Bengal", "Other"]
 COUNTRIES = ["Saudi Arabia", "UAE", "Kuwait", "Qatar", "Oman", "Bahrain"]
 MOBILE_RE = re.compile(r"[6-9]\d{9}")
 
@@ -156,19 +156,21 @@ def lookup(request: Request, passport_no: str = "", mobile: str = "", passport_e
     Also used by the ticket desk passenger rows (?for=ticket)."""
     if pax_lookup:                     # ticket desk: one box, passport or mobile
         digits = clean_mobile(pax_lookup)
-        passport_no, mobile = ("", digits) if len(digits) == 10 else (pax_lookup, "")
+        is_phone = re.fullmatch(r"[+\d\s-]{8,18}", pax_lookup.strip()) and 8 <= len(digits) <= 13
+        passport_no, mobile = ("", digits) if is_phone else (pax_lookup, "")
     pp, mob = clean_passport(passport_no), clean_mobile(mobile)
     expiry, travel = passport_expiry, expected_travel
     match = None
-    if len(pp) >= 6 or len(mob) == 10:
+    if len(pp) >= 6 or len(mob) >= 8:
         match = fetch_one("""
-            SELECT c.id, c.name, c.mobile, c.passport_no,
+            SELECT c.id, c.name, c.mobile, c.passport_no, c.first_name, c.last_name,
                    (SELECT count(*) FROM files f WHERE f.customer_id = c.id) AS files,
                    (SELECT count(*) FROM ticket_bookings t WHERE t.customer_id = c.id) AS tickets,
                    (SELECT f.id FROM files f WHERE f.customer_id = c.id AND f.status = 'active' LIMIT 1) AS active_id,
                    (SELECT f.serial_no FROM files f WHERE f.customer_id = c.id AND f.status = 'active' LIMIT 1) AS active_serial
             FROM customers c
-            WHERE (%(pp)s <> '' AND c.passport_no = %(pp)s) OR (%(pp)s = '' AND %(mob)s <> '' AND c.mobile = %(mob)s)
+            WHERE (%(pp)s <> '' AND c.passport_no = %(pp)s)
+               OR (%(pp)s = '' AND %(mob)s <> '' AND (c.mobile = %(mob)s OR (length(%(mob)s) >= 8 AND right(c.mobile, length(%(mob)s)) = %(mob)s)))
             ORDER BY (c.passport_no = %(pp)s) DESC LIMIT 1
         """, {"pp": pp, "mob": mob})
     same = match and customer_id.isdigit() and match["id"] == int(customer_id)
@@ -202,6 +204,7 @@ def _form_context(request, mode, f=None, c=None, services=None, data=None, locke
         "data": data or {k: ({"cost": str(int(costs[k]))} if k in costs else {}) for k in ORDER},
         "locked": set(locked), "SERVICES": SERVICES, "ORDER": ORDER, "CHECKBOX_SERVICES": CHECKBOX_SERVICES,
         "ALL_PROCESS": ALL_PROCESS, "VISA_TYPES": VISA_TYPES, "defaults_json": json.dumps(defaults),
+        "SERVICE_CHARGE_PARTS": SERVICE_CHARGE_PARTS, "VISA_CITIES": VISA_CITIES, "FILE_AGENCIES": FILE_AGENCIES,
         "referrers": fetch_all("SELECT id, name, mobile, place FROM referrers ORDER BY name LIMIT 300"),
         "banks": fetch_all("SELECT id, name FROM bank_accounts WHERE is_active ORDER BY id LIMIT 10"),
         "staff": fetch_all("SELECT id, name FROM users WHERE is_active AND role <> 'accountant' ORDER BY name LIMIT 50"),
@@ -228,6 +231,19 @@ def new_file(request: Request, customer_id: int | None = None, enquiry_id: int |
                                                             services=default_services(values.get("visa_type", "work"))))
 
 
+def _check_serial(raw, file_id=None):
+    """File number typed on the form. Empty = automatic. Returns (number or None, error)."""
+    raw = (raw or "").strip().lstrip("#")
+    if not raw:
+        return None, None
+    if not raw.isdigit() or not 1 <= int(raw) <= 9999999:
+        return None, "Write only the number, e.g. 4480."
+    n = int(raw)
+    if fetch_one("SELECT 1 FROM files WHERE serial_no = %s AND id IS DISTINCT FROM %s", (n, file_id)):
+        return None, f"File #{n} already exists – use another number."
+    return n, None
+
+
 def _parse(form, mode):
     """Read the whole registration form. Returns (customer, file, services{key: data}, money, errors, values)."""
     g = lambda k: (form.get(k) or "").strip()  # noqa: E731
@@ -235,14 +251,28 @@ def _parse(form, mode):
                            "pin", "passport_no", "passport_issue", "passport_expiry", "passport_place", "ecr",
                            "profession", "referrer_id", "ref_name", "ref_mobile", "ref_place", "visa_type", "country",
                            "expected_travel", "assigned_to", "service_charge", "advance", "bank_account_id", "mode_pay",
-                           "pay_ref", "customer_id", "enquiry_id", "policy", "consent")}
+                           "pay_ref", "customer_id", "enquiry_id", "policy", "consent", "serial_no", "marital_status",
+                           "visa_city", "agency")}
+    v["visa_city"] = v["visa_city"] if v["visa_city"] in VISA_CITIES else ""
+    v["agency"] = v["agency"] if v["agency"] in FILE_AGENCIES else ""
     v["passport_no"], v["mobile"] = clean_passport(v["passport_no"]), clean_mobile(v["mobile"])
+    # service charge in parts – the sum is the service charge (GST, cap, refunds work on the sum)
+    if any(f"sc.{k}" in form for k, _l in SERVICE_CHARGE_PARTS):
+        parts = {k: num(form.get(f"sc.{k}")) for k, _l in SERVICE_CHARGE_PARTS}
+        v["sc_parts"] = {k: p for k, p in parts.items() if p}
+        v["service_charge"] = str(sum(v["sc_parts"].values()))
+    else:
+        v["sc_parts"] = {}
     e = {}
     if not v["name"]: e["name"] = "Enter the full name as on the passport."
     if not v["father_name"]: e["father_name"] = "Enter the father's name."
     if not to_date(v["dob"]): e["dob"] = "Enter the date of birth."
-    if not MOBILE_RE.fullmatch(v["mobile"]): e["mobile"] = "Enter a 10-digit mobile number."
-    if v["family_mobile"] and not MOBILE_RE.fullmatch(clean_mobile(v["family_mobile"])): e["family_mobile"] = "Check this mobile number."
+    # mobiles with a country code (+91 India, +966 Saudi …) – common/phones.py
+    v["mobile_cc"], v["family_mobile_cc"] = g("mobile_cc") or "91", g("family_mobile_cc") or "91"
+    v["mobile"], err = join_mobile(v["mobile_cc"], form.get("mobile"))
+    if err: e["mobile"] = err
+    v["family_mobile"], err = join_mobile(v["family_mobile_cc"], form.get("family_mobile"), required=False)
+    if err: e["family_mobile"] = err
     if not re.fullmatch(r"[A-Z0-9]{6,9}", v["passport_no"]): e["passport_no"] = "Enter a valid passport number (e.g. T5812231)."
     if not to_date(v["passport_expiry"]): e["passport_expiry"] = "Enter the passport expiry date."
     if v["pin"] and not re.fullmatch(r"\d{6}", v["pin"]): e["pin"] = "PIN is 6 digits."
@@ -263,6 +293,9 @@ def _parse(form, mode):
         ticked.append(v["visa_type"])
     ticked += [s for s in form.getlist("locked_svc") if s in SERVICES]
     services = {s: clean_section(s, form) for s in ORDER if s in set(ticked)}
+    for s in ("stamping", "contract"):           # the agency chosen above fills these stages when left empty
+        if s in services and v["agency"] and not services[s].get("agency"):
+            services[s]["agency"] = v["agency"]
     return v, services, e
 
 
@@ -277,19 +310,25 @@ def create_file(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         target = cid or (pp_owner and pp_owner["id"])
         if target and fetch_one("SELECT 1 FROM files WHERE customer_id = %s AND status = 'active'", (target,)):
             errors["passport_no"] = "This customer already has an active file – open it instead (FR-1.4)."
-    photo, photo_err = save_photo(form.get("photo"), "profile") if not errors else (None, None)
+    wanted, serial_err = _check_serial(v["serial_no"])
+    if serial_err:
+        errors["serial_no"] = serial_err
+    photo, photo_err = photo_from_form(form, "profile")
     if photo_err:
         errors["photo"] = photo_err
     if errors:
+        v["photo_saved"] = photo or ""         # keep the chosen photo for the next try
         return render(request, "files/form.html", _form_context(
             request, "new", c=v, services=list(services), data=services, errors=errors, values=v))
 
     with transaction() as conn:
         cust = _save_customer(conn, v, int(v["customer_id"]) if v["customer_id"].isdigit() else None, user)
-        serial = next_serial(conn, "next_file_serial")
+        serial = take_file_serial(conn, wanted)
         f = insert("files", {
             "serial_no": serial, "customer_id": cust["id"], "visa_type": v["visa_type"],
             "country": v["country"] or "Saudi Arabia", "service_charge": num(v["service_charge"]),
+            "service_charge_parts": Jsonb(v["sc_parts"]),
+            "visa_city": v["visa_city"] or None, "agency": v["agency"] or None,
             "expected_travel": to_date(v["expected_travel"]),
             "assigned_to": int(v["assigned_to"]) if v["assigned_to"].isdigit() else user["id"],
             "created_by": user["id"],
@@ -341,12 +380,13 @@ def _save_customer(conn, v, customer_id, user):
                                       "place": v["ref_place"] or None}, conn=conn)["id"]
     data = {
         "name": v["name"], "father_name": v["father_name"] or None, "dob": to_date(v["dob"]), "mobile": v["mobile"],
-        "family_mobile": clean_mobile(v["family_mobile"]) or None, "address": v["address"] or None,
+        "family_mobile": v["family_mobile"] or None, "address": v["address"] or None,
         "district": v["district"] or None, "state": v["state"] or None, "pin": v["pin"] or None,
         "passport_no": v["passport_no"], "passport_issue": to_date(v["passport_issue"]),
         "passport_expiry": to_date(v["passport_expiry"]), "passport_place": v["passport_place"] or None,
         "ecr": v["ecr"] if v["ecr"] in ("ECR", "ECNR") else None, "profession": v["profession"] or None,
         "referrer_id": ref_id, "whatsapp_consent": bool(v["consent"]),
+        "marital_status": v["marital_status"] if v["marital_status"] in ("Married", "Unmarried") else None,
     }
     if customer_id:
         cust = update("customers", customer_id, data, conn=conn)
@@ -375,7 +415,9 @@ def _sync_services(conn, f, cust, services, locked, user):
             fs = insert("file_services", {"file_id": f["id"], "service": svc, "sort_order": ORDER.index(svc) + 1,
                                           "data": Jsonb(data), "cost": cost}, conn=conn)
         kind = sync_attempt(conn, fs, data, user["id"])
-        if kind:
+        if fs["status"] != "done" and result_outcome(svc, data):
+            _complete_stage(conn, fs, data, cust["id"], user)     # result Fit / Pass typed on the form → done
+        elif kind:
             _queue_appointment(conn, kind, f, cust, svc, data)
     for svc, fs in existing.items():
         if svc in services or svc in locked:
@@ -395,7 +437,7 @@ def _queue_appointment(conn, kind, f, cust, svc, data):
     return queue_message(
         conn, "appointment_booked" if kind == "booked" else "appointment_changed", cust["id"], file_id=f["id"],
         stage=SERVICES[svc]["label"], date=(to_date(data.get("date")) or date.today()).strftime("%d %b %Y"),
-        time=data.get("time") or "", place=", ".join(x for x in (data.get("centre"), data.get("city")) if x),
+        time=data.get("time") or "centre hours", place=", ".join(x for x in (data.get("centre"), data.get("city")) if x),
         documents=DOCUMENTS.get(svc, "original passport"),
     )
 
@@ -404,13 +446,17 @@ def _sync_charges(conn, f, services, user):
     """Service charge (+GST) and one cost line per ticked service with a cost (FR-14.1)."""
     gst = float(conn.execute("SELECT value FROM settings WHERE key = 'gst_rate'").fetchone()["value"] or 0)
     sc = float(f["service_charge"] or 0)
+    parts = f.get("service_charge_parts") or {}
+    shown = [f"{name} {inr(parts[k])}" for k, name in SERVICE_CHARGE_PARTS if parts.get(k)]   # form order
+    label = "Service charge" + (" (" + " · ".join(shown) + ")" if shown else "")
     row = conn.execute("SELECT id FROM charges WHERE file_id = %s AND kind = 'service_charge' LIMIT 1", (f["id"],)).fetchone()
     if row and sc:
-        conn.execute("UPDATE charges SET amount = %s, gst_rate = %s, updated_at = now() WHERE id = %s", (sc, gst, row["id"]))
+        conn.execute("UPDATE charges SET amount = %s, gst_rate = %s, label = %s, updated_at = now() WHERE id = %s",
+                     (sc, gst, label[:200], row["id"]))
     elif row:
         conn.execute("DELETE FROM charges WHERE id = %s", (row["id"],))
     elif sc:
-        insert("charges", {"file_id": f["id"], "label": "Service charge", "amount": sc, "gst_rate": gst,
+        insert("charges", {"file_id": f["id"], "label": label[:200], "amount": sc, "gst_rate": gst,
                            "kind": "service_charge", "created_by": user["id"]}, conn=conn)
     for fs in conn.execute("SELECT id, service, cost, status FROM file_services WHERE file_id = %s LIMIT 20", (f["id"],)).fetchall():
         # a ticket booked on the ticket desk carries its own charge – the planned ticket cost then goes
@@ -437,7 +483,8 @@ def edit_file(file_id: int, request: Request, user=Depends(WRITE)):
     f, c, services, data, locked = _load_for_edit(file_id)
     return render(request, "files/form.html", _form_context(
         request, "edit", f=f, c=c, services=services, data=data, locked=locked,
-        values={"visa_type": f["visa_type"], "referrer_id": str(c["referrer_id"] or "")}))
+        values={"visa_type": f["visa_type"], "referrer_id": str(c["referrer_id"] or ""),
+                "visa_city": f["visa_city"] or "", "agency": f["agency"] or ""}))
 
 
 def _load_for_edit(file_id):
@@ -461,10 +508,14 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
     other = fetch_one("SELECT id, name FROM customers WHERE passport_no = %s AND id <> %s", (v["passport_no"], c["id"]))
     if other:
         errors["passport_no"] = f"This passport already belongs to {other['name']}."
-    photo, photo_err = save_photo(form.get("photo"), "profile") if not errors else (None, None)
+    wanted, serial_err = _check_serial(v["serial_no"], file_id)
+    if serial_err:
+        errors["serial_no"] = serial_err
+    photo, photo_err = photo_from_form(form, "profile")
     if photo_err:
         errors["photo"] = photo_err
     if errors:
+        v["photo_saved"] = photo or ""
         return render(request, "files/form.html", _form_context(
             request, "edit", f=f, c={**c, **v}, services=list(services), data={**_data, **services},
             locked=locked, errors=errors, values=v))
@@ -472,9 +523,15 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
     with transaction() as conn:
         v["consent"] = v["consent"] or ""
         cust = _save_customer(conn, v, c["id"], user)
+        if wanted and wanted != f["serial_no"]:          # renumber (typo, or an old register number)
+            new_no = take_file_serial(conn, wanted)
+            audit(user["id"], "update", "file", file_id, {"serial_no": [f["serial_no"], new_no]}, conn=conn)
+            update("files", file_id, {"serial_no": new_no}, conn=conn)
         f = update("files", file_id, {
             "visa_type": v["visa_type"], "country": v["country"] or f["country"],
-            "service_charge": num(v["service_charge"]), "expected_travel": to_date(v["expected_travel"]),
+            "service_charge": num(v["service_charge"]), "service_charge_parts": Jsonb(v["sc_parts"]),
+            "visa_city": v["visa_city"] or None, "agency": v["agency"] or None,
+            "expected_travel": to_date(v["expected_travel"]),
             "assigned_to": int(v["assigned_to"]) if v["assigned_to"].isdigit() else f["assigned_to"],
         }, conn=conn)
         _sync_services(conn, f, cust, services, set(locked), user)
@@ -604,56 +661,78 @@ def mark_done(file_id: int, sid: int, request: Request, form=Depends(form_data),
 
     spec = SERVICES[fs["service"]]
     later = form.get("later") == "1"
-    failed = spec.get("fail") and data.get("result") == spec["fail"]
     with transaction() as conn:
-        cust = {"id": fs["customer_id"]}
         if spec.get("appointment"):
             sync_attempt(conn, fs, data, user["id"])     # date changed in the pop-up → re-appointment row first
-        cur = conn.execute("SELECT * FROM stage_attempts WHERE file_service_id = %s ORDER BY attempt_no DESC LIMIT 1",
-                           (sid,)).fetchone()
-        outcome = "failed" if failed else "done"
-        if spec.get("appointment"):
-            if cur and cur["status"] == "scheduled":
-                conn.execute("UPDATE stage_attempts SET status = %s, result = %s WHERE id = %s AND status = 'scheduled'",
-                             (outcome, data.get("result") or None, cur["id"]))
-            else:
-                insert("stage_attempts", {"file_service_id": sid, "attempt_no": (cur["attempt_no"] + 1) if cur else 1,
-                                          "status": outcome, "on_date": to_date(data.get("date")) or date.today(),
-                                          "city": data.get("city") or None, "result": data.get("result") or None,
-                                          "created_by": user["id"]}, conn=conn)
-        msg = None
-        if failed:
-            # FR-4.7 / FR-14.3: retest charge = the centre's fee for that attempt
-            fee = num(data.get("cost")) or num(fs["cost"]) or {"medical": 9500, "skill_test": 10000}.get(fs["service"], 0)
-            n = conn.execute("SELECT count(*) AS n FROM stage_attempts WHERE file_service_id = %s AND status = 'failed'",
-                             (sid,)).fetchone()["n"]
-            if fee:
-                insert("charges", {"file_id": file_id, "file_service_id": sid, "kind": "retest",
-                                   "label": f"{spec['label']} retest #{n + 1}", "amount": fee, "created_by": user["id"]}, conn=conn)
-            data["result"] = "Pending"
-            data["date"], data["time"] = "", ""
-            conn.execute("UPDATE file_services SET status = 'failed', data = %s, updated_at = now() WHERE id = %s",
-                         (Jsonb(data), sid))
-            msg = queue_message(conn, "stage_failed", cust["id"], file_id=file_id, stage=spec["label"],
-                                result=spec["fail"].lower(), amount=fee)
-            audit(user["id"], "stage_failed", "file", file_id, {"service": fs["service"], "retest_charge": fee}, conn=conn)
-        else:
-            done_on = to_date(data.get("done") if fs["service"] == "stamping" else data.get("date")) or date.today()
-            conn.execute("UPDATE file_services SET status = 'done', data = %s, done_on = %s, details_pending = %s,"
-                         " updated_at = now() WHERE id = %s",
-                         (Jsonb(data), done_on, later or bool(missing_fields(fs["service"], data)), sid))
-            if fs["service"] == "stamping":              # FR-4.8 'Visa Done' stamp
-                conn.execute("UPDATE files SET visa_done_on = %s WHERE id = %s", (done_on, file_id))
-                msg = queue_message(conn, "visa_done", cust["id"], file_id=file_id, date=done_on.strftime("%d %b %Y"),
-                                    next_step=next_step(conn, file_id))
-            else:
-                msg = queue_message(conn, "stage_done", cust["id"], file_id=file_id, stage=spec["label"],
-                                    next_step=next_step(conn, file_id))
-            audit(user["id"], "stage_done", "file", file_id,
-                  {"service": fs["service"], "details_pending": later, "warned": ctx["waiting"]}, conn=conn)
+        msg, failed = _complete_stage(conn, fs, data, fs["customer_id"], user, later=later, warned=ctx["waiting"])
         refresh_file_stage(conn, file_id)
     return _stages_response(request, file_id, user, msg=msg,
                             toast=f"{spec['label']} – {'failed, retest charge added' if failed else 'marked done'}")
+
+
+def result_outcome(service, data):
+    """'done' when the result says pass (Fit / Pass), 'failed' when it says fail (Unfit / Fail), else None."""
+    spec = SERVICES[service]
+    res = (data or {}).get("result")
+    if spec.get("pass") and res == spec["pass"]:
+        return "done"
+    if spec.get("fail") and res == spec["fail"]:
+        return "failed"
+    return None
+
+
+def _complete_stage(conn, fs, data, customer_id, user, later=False, warned=None):
+    """Close a stage as done – or as failed when the result says so (retest charge + new attempt next time).
+    Shared by Mark done, the Details pop-up and the registration form (result Fit / Pass marks it done).
+    Returns (queued message or None, failed?)."""
+    spec = SERVICES[fs["service"]]
+    sid, file_id = fs["id"], fs["file_id"]
+    failed = bool(spec.get("fail") and data.get("result") == spec["fail"])
+    cust = {"id": customer_id}
+    cur = conn.execute("SELECT * FROM stage_attempts WHERE file_service_id = %s ORDER BY attempt_no DESC LIMIT 1",
+                       (sid,)).fetchone()
+    outcome = "failed" if failed else "done"
+    if spec.get("appointment"):
+        if cur and cur["status"] == "scheduled":
+            conn.execute("UPDATE stage_attempts SET status = %s, result = %s WHERE id = %s AND status = 'scheduled'",
+                         (outcome, data.get("result") or None, cur["id"]))
+        else:
+            insert("stage_attempts", {"file_service_id": sid, "attempt_no": (cur["attempt_no"] + 1) if cur else 1,
+                                      "status": outcome, "on_date": to_date(data.get("date")) or date.today(),
+                                      "city": data.get("city") or None, "result": data.get("result") or None,
+                                      "created_by": user["id"]}, conn=conn)
+    msg = None
+    if failed:
+        # FR-4.7 / FR-14.3: retest charge = the centre's fee for that attempt
+        # retest fee = the cost typed for this stage; medical has no default (often paid at the centre)
+        fee = num(data.get("cost")) or num(fs["cost"]) or {"skill_test": 10000}.get(fs["service"], 0)
+        n = conn.execute("SELECT count(*) AS n FROM stage_attempts WHERE file_service_id = %s AND status = 'failed'",
+                         (sid,)).fetchone()["n"]
+        if fee:
+            insert("charges", {"file_id": file_id, "file_service_id": sid, "kind": "retest",
+                               "label": f"{spec['label']} retest #{n + 1}", "amount": fee, "created_by": user["id"]}, conn=conn)
+        data["result"] = "Pending"
+        data["date"], data["time"] = "", ""
+        conn.execute("UPDATE file_services SET status = 'failed', data = %s, updated_at = now() WHERE id = %s",
+                     (Jsonb(data), sid))
+        msg = queue_message(conn, "stage_failed", cust["id"], file_id=file_id, stage=spec["label"],
+                            result=spec["fail"].lower(), amount=fee or "paid at the centre")
+        audit(user["id"], "stage_failed", "file", file_id, {"service": fs["service"], "retest_charge": fee}, conn=conn)
+    else:
+        done_on = to_date(data.get("done") if fs["service"] == "stamping" else data.get("date")) or date.today()
+        conn.execute("UPDATE file_services SET status = 'done', data = %s, done_on = %s, details_pending = %s,"
+                     " updated_at = now() WHERE id = %s",
+                     (Jsonb(data), done_on, later or bool(missing_fields(fs["service"], data)), sid))
+        if fs["service"] == "stamping":              # FR-4.8 'Visa Done' stamp
+            conn.execute("UPDATE files SET visa_done_on = %s WHERE id = %s", (done_on, file_id))
+            msg = queue_message(conn, "visa_done", cust["id"], file_id=file_id, date=done_on.strftime("%d %b %Y"),
+                                next_step=next_step(conn, file_id))
+        else:
+            msg = queue_message(conn, "stage_done", cust["id"], file_id=file_id, stage=spec["label"],
+                                next_step=next_step(conn, file_id))
+        audit(user["id"], "stage_done", "file", file_id,
+              {"service": fs["service"], "details_pending": later, "warned": warned}, conn=conn)
+    return msg, failed
 
 
 @router.post("/{file_id}/services/{sid}/details")
@@ -673,7 +752,10 @@ def save_details(file_id: int, sid: int, request: Request, form=Depends(form_dat
                      (Jsonb(data), num(data.get("cost"), None), bool(missing_fields(fs["service"], data)), sid))
         kind = sync_attempt(conn, {**fs, "status": fs["status"]}, data, user["id"]) if fs["status"] != "done" else None
         msg = None
-        if kind:
+        auto = result_outcome(fs["service"], data) if fs["status"] not in ("done",) else None
+        if auto:                                   # result Fit / Pass → done, Unfit / Fail → failed (no button needed)
+            msg, _failed = _complete_stage(conn, fs, data, fs["customer_id"], user)
+        elif kind:
             msg = _queue_appointment(conn, kind, {"id": file_id}, {"id": fs["customer_id"]}, fs["service"], data)
         f = conn.execute("SELECT * FROM files WHERE id = %s", (file_id,)).fetchone()
         services = {s["service"]: s["data"] for s in conn.execute(
@@ -781,15 +863,53 @@ def courier_received(mid: int, request: Request, user=Depends(WRITE)):
 
 # ---------------------------------------------------------------- close the file
 
+def departure_blockers(file_id):
+    """What is still open on a file: no visa attached, and every stage not done (cancelled stages do not count).
+    Departed is the last step of the process (SRS 4) – it cannot be marked while any of these is open."""
+    f = fetch_one("SELECT visa_id FROM files WHERE id = %s", (file_id,))
+    if not f:
+        raise HTTPException(404)
+    open_rows = fetch_all("SELECT service FROM file_services WHERE file_id = %s AND status NOT IN ('done', 'cancelled')"
+                          " ORDER BY sort_order LIMIT 20", (file_id,))
+    return (["Visa attached"] if not f["visa_id"] else []) + [SERVICES[r["service"]]["label"] for r in open_rows]
+
+
 @router.post("/{file_id}/departed")
-def mark_departed(file_id: int, request: Request, user=Depends(WRITE)):
+def mark_departed(file_id: int, request: Request, form=Depends(form_data), user=Depends(WRITE)):
+    """Departed only when every stage is done. With stages still open a pop-up lists them; only the owner can
+    depart the file anyway, with a written reason that goes to the audit log."""
+    blockers = departure_blockers(file_id)
+    reason = (form.get("reason") or "").strip()
+    forced = form.get("force") == "1" and user["role"] == "owner"
+    if blockers and not (forced and len(reason) >= 3):
+        f = fetch_one("SELECT id, serial_no FROM files WHERE id = %s", (file_id,))
+        resp = render(request, "files/_depart_modal.html", {
+            "f": f, "blockers": blockers, "reason": reason,
+            "error": "Write why the customer left before these were done (at least 3 letters)." if forced else None})
+        resp.headers["HX-Retarget"] = "#modal"
+        resp.headers["HX-Reswap"] = "innerHTML"
+        return resp
     with transaction() as conn:
         conn.execute("UPDATE files SET status = 'departed', updated_at = now() WHERE id = %s AND status = 'active'", (file_id,))
         conn.execute("UPDATE ticket_bookings SET status = 'travelled', updated_at = now() WHERE file_id = %s"
                      " AND status = 'booked' AND travel_date <= current_date", (file_id,))
         refresh_file_stage(conn, file_id)
-        audit(user["id"], "departed", "file", file_id, {}, conn=conn)
-    return _stages_response(request, file_id, user, toast="Marked departed")
+        audit(user["id"], "departed", "file", file_id,
+              {"forced": bool(blockers), "still_open": blockers, "reason": reason} if blockers else {}, conn=conn)
+    return _stages_response(request, file_id, user, toast="Marked departed" + (" (owner, stages still open)" if blockers else ""))
+
+
+@router.post("/{file_id}/undepart")
+def undo_departed(file_id: int, request: Request, user=Depends(require_role("owner"))):
+    """Owner: a file marked departed by mistake goes back to active – the open stages carry on."""
+    with transaction() as conn:
+        row = conn.execute("UPDATE files SET status = 'active', updated_at = now() WHERE id = %s AND status = 'departed'"
+                           " RETURNING id", (file_id,)).fetchone()
+        if not row:
+            raise HTTPException(404)
+        refresh_file_stage(conn, file_id)
+        audit(user["id"], "undo_departed", "file", file_id, {}, conn=conn)
+    return _stages_response(request, file_id, user, toast="Departed undone – the file is active again")
 
 
 @router.post("/{file_id}/cancel")

@@ -2,27 +2,92 @@
 {% extends "layouts/site.html" %}
 {% import "website/_macros.html" as m %}
 {% block title %}Umrah packages from Kasia, Kushinagar · {{ biz.name }}{% endblock %}
-{% block description %}Umrah visa through a Saudi-licensed partner, flights, hotels in Makkah and Madinah and transport – arranged by Noor Travels Services, Kasia (Kushinagar).{% endblock %}
+{% block description %}Umrah visa through a Saudi-licensed partner, flights, hotels in Makkah and Madinah, transport, meals and Ziyarat – arranged by Noor Travels Services, Kasia (Kushinagar).{% endblock %}
+{% block head_extra %}
+  <link rel="preload" as="image" type="image/webp" imagesrcset="{{ asset('img/photos/kaaba-800.webp') }} 800w, {{ asset('img/photos/kaaba-1400.webp') }} 1400w" imagesizes="100vw" fetchpriority="high">
+{% endblock %}
 {% block content %}
-<section class="bg-gradient-to-br from-[#FBF6EF] to-[#F5F8FC] border-b border-slate-200">
-  <div class="max-w-[1200px] mx-auto px-4 py-12 sm:py-16 flex flex-col gap-3">
-    <span class="text-xs font-bold tracking-[0.12em] text-brand-brown">UMRAH</span>
-    <h1 class="font-display text-[clamp(2rem,6vw,3rem)] font-bold leading-[1.1] text-brand-navy max-w-3xl">कसया (कुशीनगर) से Umrah, पूरी देखभाल के साथ</h1>
-    <p class="max-w-2xl text-lg text-slate-600 leading-relaxed">भारत से Umrah का वीज़ा सिर्फ़ सऊदी हज और उमराह मंत्रालय से लाइसेंस वाले एजेंट के ज़रिए मिलता है। हम यह वीज़ा अपने लाइसेंस वाले पार्टनर से करवाते हैं, साथ में फ़्लाइट, होटल और गाड़ी भी।</p>
+{# Hero: Kaaba photo (Unsplash, scenery only) under a dark overlay so the white text stays readable #}
+<section class="relative isolate overflow-hidden bg-[#2B1A0B]">
+  <img src="{{ asset('img/photos/kaaba-1400.webp') }}" srcset="{{ asset('img/photos/kaaba-800.webp') }} 800w, {{ asset('img/photos/kaaba-1400.webp') }} 1400w" sizes="100vw"
+       alt="" width="1400" height="1050" fetchpriority="high" class="absolute inset-0 -z-20 h-full w-full object-cover object-[center_45%]">
+  <div aria-hidden="true" class="absolute inset-0 -z-10 bg-[#1E1208]/75 md:bg-transparent md:bg-gradient-to-r md:from-[#1E1208]/95 md:via-[#2B1A0B]/80 md:to-[#2B1A0B]/20"></div>
+  <div class="max-w-[1200px] mx-auto px-4 py-16 sm:py-24 flex flex-col gap-4">
+    <span class="text-xs font-bold tracking-[0.12em] text-brand-orange">UMRAH · ZIYARAT</span>
+    <h1 class="font-display text-[clamp(2rem,6vw,3.25rem)] font-bold leading-[1.1] text-white max-w-3xl">कसया (कुशीनगर) से Umrah, पूरी देखभाल के साथ</h1>
+    <p class="max-w-2xl text-lg text-white/85 leading-relaxed">भारत से Umrah का वीज़ा सिर्फ़ सऊदी हज और उमराह मंत्रालय से लाइसेंस वाले एजेंट के ज़रिए मिलता है। हम यह वीज़ा अपने लाइसेंस वाले पार्टनर से करवाते हैं, साथ में फ़्लाइट, होटल, Transport, खाना और मक्का–मदीना की Ziyarat भी।</p>
+    <ul class="flex flex-wrap gap-2 text-sm font-semibold text-white">
+      {% for t in ["Umrah Visa", "फ़्लाइट Ticket", "मक्का–मदीना होटल", "Transport और 3 टाइम खाना", "Ziyarat"] %}
+      <li class="rounded-full bg-white/15 ring-1 ring-white/25 backdrop-blur px-3 py-1.5">{{ t }}</li>
+      {% endfor %}
+    </ul>
     <div class="flex flex-wrap gap-3 pt-2">
-      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-green-600 text-white font-semibold">{{ icon('whatsapp', 'icon-sm') }} WhatsApp पर पैकेज पूछिए</a>
-      <a href="tel:+91{{ biz.phones[1] | replace(' ', '') }}" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-brand-navy text-white font-semibold">{{ icon('phone', 'icon-sm') }} कॉल {{ biz.phones[1] }}</a>
+      <a href="{{ wa_link(biz.whatsapp, biz.wa_hello) }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-green-600 text-white font-semibold shadow-lg">{{ icon('whatsapp', 'icon-sm') }} WhatsApp पर पैकेज पूछिए</a>
+      <a href="tel:+91{{ biz.phones[1] | replace(' ', '') }}" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-white text-brand-navy font-semibold shadow-lg">{{ icon('phone', 'icon-sm') }} कॉल {{ biz.phones[1] }}</a>
     </div>
   </div>
 </section>
 
 <section aria-label="What a package includes" class="max-w-[1200px] mx-auto px-4 py-14 flex flex-col gap-6">
-  <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">आपके पैकेज में क्या-क्या हो सकता है</h2>
-  <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,230px),1fr))]">
+  <h2 data-reveal class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold text-brand-navy">आपके पैकेज में क्या-क्या हो सकता है</h2>
+  <div class="grid gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,210px),1fr))]">
     {{ m.value_card("Umrah visa", "हमारे सऊदी लाइसेंस वाले पार्टनर के ज़रिए।") }}
     {{ m.value_card("फ़्लाइट Ticket", "लखनऊ या दिल्ली से जेद्दा, और जेद्दा से लखनऊ या दिल्ली – आने-जाने का टिकट।") }}
     {{ m.value_card("होटल", "मक्का और मदीना में, आपके बजट के हिसाब से।") }}
     {{ m.value_card("Transport और 3 टाइम खाना", "एयरपोर्ट से आना-जाना, दोनों शहरों के बीच सफ़र, और दिन में 3 बार खाना।") }}
+    {{ m.value_card("Ziyarat", "मक्का और मदीना की पाक जगहों की ज़ियारत, Transport के साथ।") }}
+  </div>
+</section>
+
+{# Ziyarat: well-known places only; which ones and how many days depends on the package #}
+<section aria-label="Ziyarat" class="bg-[#FBF6EF] border-t border-slate-200">
+  <div class="max-w-[1200px] mx-auto px-4 py-14 flex flex-col gap-8">
+    <div data-reveal class="max-w-2xl flex flex-col gap-2">
+      <span class="text-xs font-bold tracking-[0.12em] text-brand-brown">ZIYARAT</span>
+      <h2 class="font-display text-[clamp(1.6rem,4vw,2.25rem)] font-semibold leading-tight text-brand-navy">मक्का और मदीना की Ziyarat भी पैकेज में</h2>
+      <p class="text-slate-600 leading-relaxed">Umrah के साथ हम Ziyarat का पैकेज भी देते हैं। Transport से पाक जगहों पर ले जाया जाता है और वापस होटल छोड़ा जाता है। कौन-कौन सी जगहें और कितने दिन, यह आपके पैकेज के हिसाब से तय होता है – WhatsApp पर पूछ लीजिए।</p>
+    </div>
+    <div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+      {% for z in [
+        {"city": "मक्का", "label": "Makkah Ziyarat", "img": "kaaba", "pos": "object-[center_40%]", "places": [
+          ("जबल-ए-नूर – ग़ार-ए-हिरा", "जहाँ पहली वही (क़ुरआन) उतरी।"),
+          ("जबल-ए-सौर – ग़ार-ए-सौर", "हिजरत के सफ़र की पाक ग़ार।"),
+          ("अराफ़ात का मैदान और जबल-ए-रहमत", "हज का सबसे बड़ा दिन यहीं होता है।"),
+          ("मुज़दलिफ़ा और मिना", "हज के दिनों की पाक जगहें।"),
+          ("मस्जिद-ए-आयशा (तनईम)", "दूसरे Umrah के लिए एहराम यहीं से।"),
+          ("जन्नतुल मुअल्ला", "मक्का का पुराना क़ब्रिस्तान।")]},
+        {"city": "मदीना", "label": "Madinah Ziyarat", "img": "madinah", "pos": "object-[center_60%]", "places": [
+          ("मस्जिद-ए-क़ुबा", "इस्लाम की पहली मस्जिद।"),
+          ("मस्जिद-ए-क़िबलतैन", "जहाँ क़िबला बदला गया।"),
+          ("उहुद पहाड़ और शुहदा-ए-उहुद", "ग़ज़वा-ए-उहुद की जगह।"),
+          ("जन्नतुल बक़ी", "मस्जिद-ए-नबवी के पास।"),
+          ("सबा मसाजिद (ख़ंदक़)", "ग़ज़वा-ए-ख़ंदक़ की जगह।"),
+          ("खजूर के बाग़", "मदीना की मशहूर खजूर।")]}
+      ] %}
+      <article data-reveal class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm flex flex-col">
+        <div class="relative h-48 sm:h-56">
+          <img src="{{ asset('img/photos/' ~ z.img ~ '-800.webp') }}" alt="" width="800" height="600" loading="lazy" class="absolute inset-0 h-full w-full object-cover {{ z.pos }}">
+          <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent"></div>
+          <div class="absolute bottom-0 left-0 p-4">
+            <span class="inline-block rounded bg-brand-orange px-1.5 py-0.5 text-[11px] font-bold tracking-[0.12em] text-brand-navy">{{ z.label | upper }}</span>
+            <h3 class="font-display text-2xl font-bold text-white">{{ z.city }} की Ziyarat</h3>
+          </div>
+        </div>
+        <ul class="p-4 sm:p-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {% for name, note in z.places %}
+          <li class="flex gap-2.5 items-start">
+            <span aria-hidden="true" class="mt-0.5 shrink-0 grid place-items-center w-6 h-6 rounded-full bg-brand-orange/15 text-brand-brown text-xs font-bold">{{ loop.index }}</span>
+            <span><span class="block font-semibold text-brand-navy leading-snug">{{ name }}</span><span class="block text-sm text-slate-600">{{ note }}</span></span>
+          </li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endfor %}
+    </div>
+    <div data-reveal class="flex flex-wrap items-center gap-3">
+      <a href="{{ wa_link(biz.whatsapp, 'Assalamu alaikum, mujhe Umrah aur Ziyarat package ki jaankari chahiye.') }}" target="_blank" rel="noopener" class="h-12 inline-flex items-center gap-2 px-5 rounded-lg bg-green-600 text-white font-semibold">{{ icon('whatsapp', 'icon-sm') }} Ziyarat पैकेज पूछिए</a>
+      <span class="text-sm text-slate-500">फ़ोटो सिर्फ़ जगह दिखाने के लिए हैं।</span>
+    </div>
   </div>
 </section>
 

@@ -25,7 +25,7 @@
       {% for c in result.rows %}
       <tr class="border-t border-slate-100 hover:bg-slate-50">
         <td class="px-4 py-3 font-medium"><a href="/app/customers/{{ c.id }}" class="hover:underline">{{ c.name }}</a></td>
-        <td class="px-4 py-3">{{ c.mobile }}</td>
+        <td class="px-4 py-3">{{ c.mobile | phone }}</td>
         <td class="px-4 py-3 font-mono">{{ c.passport_no or '—' }}</td>
         <td class="px-4 py-3">{{ c.passport_expiry | dmy }}</td>
         <td class="px-4 py-3 text-slate-500">{{ c.district or '' }}{{ ', ' if c.district and c.state }}{{ c.state or '' }}</td>
@@ -42,7 +42,7 @@
   <li>
     <a href="/app/customers/{{ c.id }}" class="block card card-sm p-4">
       <div class="flex justify-between gap-2"><span class="font-semibold">{{ c.name }}</span><span class="text-sm text-slate-500">{{ c.files }} files</span></div>
-      <p class="mt-1 text-sm text-slate-500">{{ c.mobile }} · <span class="font-mono">{{ c.passport_no or 'No passport' }}</span></p>
+      <p class="mt-1 text-sm text-slate-500">{{ c.mobile | phone }} · <span class="font-mono">{{ c.passport_no or 'No passport' }}</span></p>
     </a>
   </li>
   {% endfor %}

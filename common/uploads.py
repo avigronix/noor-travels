@@ -1,6 +1,7 @@
 """The only two uploads in the app: profile photo and visa photo (FR-1.5, CLAUDE rule 9).
 Saved under UPLOAD_DIR (outside static/) and served only through the auth-checked /app/uploads route."""
 import os
+import re
 import secrets
 from pathlib import Path
 
@@ -37,6 +38,23 @@ def save_photo(upload, folder):
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(data)
     return str(rel), None
+
+
+def kept_photo(rel, folder):
+    """A photo saved on an earlier try of the same form (the form came back with another error and the
+    browser cannot re-fill a file input). Only a file this app named, inside `folder`, is accepted."""
+    rel = (rel or "").strip()
+    if not re.fullmatch(rf"{folder}/[0-9a-f]{{24}}\.(jpg|png|webp)", rel) or not resolve(rel):
+        return None
+    return rel
+
+
+def photo_from_form(form, folder):
+    """New upload if one was chosen, else the photo kept from the previous try. Returns (path, error)."""
+    photo, err = save_photo(form.get("photo"), folder)
+    if not photo and not err:
+        photo = kept_photo(form.get("photo_saved"), folder)
+    return photo, err
 
 
 def resolve(rel):

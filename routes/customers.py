@@ -13,8 +13,9 @@ from fastapi.responses import RedirectResponse
 from common.auth import require_role, require_user
 from common.db import audit, execute, fetch_all, fetch_one, paginate, update
 from common.money import customer_totals
-from common.stages import to_date
-from common.uploads import save_photo
+from common.phones import join_mobile
+from common.stages import STATES, to_date
+from common.uploads import photo_from_form
 from common.web import form_data, pager, render
 
 router = APIRouter(prefix="/app/customers", tags=["customers"])
@@ -109,13 +110,14 @@ def customer_profile(customer_id: int, request: Request, user=Depends(require_us
 # ---------------------------------------------------------------- edit details (customers without a visa file too)
 
 FIELDS = ("name", "father_name", "dob", "mobile", "family_mobile", "address", "district", "state", "pin", "passport_no",
-          "passport_issue", "passport_expiry", "passport_place", "ecr", "profession", "referrer_id", "whatsapp_consent")
+          "passport_issue", "passport_expiry", "passport_place", "ecr", "profession", "referrer_id", "whatsapp_consent",
+          "marital_status")
 
 
 def _edit_ctx(c, errors=None):
     return {"c": c, "errors": errors or {}, "active": "customers",
             "referrers": fetch_all("SELECT id, name, place FROM referrers ORDER BY name LIMIT 300"),
-            "states": ["Uttar Pradesh", "Bihar", "Jharkhand", "West Bengal", "Other"]}
+            "states": STATES}
 
 
 @router.get("/{customer_id}/edit")
@@ -133,33 +135,38 @@ def save_customer(customer_id: int, request: Request, form=Depends(form_data), u
         raise HTTPException(404)
     v = {k: (form.get(k) or "").strip() for k in FIELDS}
     v["passport_no"] = clean_passport(v["passport_no"]) or ""
-    digits = re.sub(r"\D", "", v["mobile"])
-    v["mobile"] = digits[2:] if len(digits) == 12 and digits.startswith("91") else digits
+    v["mobile_cc"], v["family_mobile_cc"] = (form.get("mobile_cc") or "91"), (form.get("family_mobile_cc") or "91")
+    v["mobile"], mobile_err = join_mobile(v["mobile_cc"], v["mobile"])
+    v["family_mobile"], family_err = join_mobile(v["family_mobile_cc"], v["family_mobile"], required=False)
     errors = {}
     if not v["name"]:
         errors["name"] = "Enter the name."
-    if not re.fullmatch(r"[6-9]\d{9}", v["mobile"]):
-        errors["mobile"] = "Enter a 10-digit mobile number."
+    if mobile_err:
+        errors["mobile"] = mobile_err
+    if family_err:
+        errors["family_mobile"] = family_err
     if v["passport_no"] and not re.fullmatch(r"[A-Z0-9]{6,9}", v["passport_no"]):
         errors["passport_no"] = "Check the passport number."
     if v["passport_no"] and fetch_one("SELECT 1 FROM customers WHERE passport_no = %s AND id <> %s", (v["passport_no"], customer_id)):
         errors["passport_no"] = "This passport already belongs to another customer."
     if v["pin"] and not re.fullmatch(r"\d{6}", v["pin"]):
         errors["pin"] = "PIN is 6 digits."
-    photo, err = save_photo(form.get("photo"), "profile") if not errors else (None, None)
+    photo, err = photo_from_form(form, "profile")
     if err:
         errors["photo"] = err
     if errors:
-        return render(request, "customers/edit.html", _edit_ctx({**c, **v, "whatsapp_consent": bool(v["whatsapp_consent"])}, errors))
+        return render(request, "customers/edit.html", _edit_ctx({**c, **v, "whatsapp_consent": bool(v["whatsapp_consent"]),
+                                                                  "photo_saved": photo or ""}, errors))
     update("customers", customer_id, {
         "name": v["name"], "father_name": v["father_name"] or None, "dob": to_date(v["dob"]), "mobile": v["mobile"],
-        "family_mobile": re.sub(r"\D", "", v["family_mobile"])[-10:] or None, "address": v["address"] or None,
+        "family_mobile": v["family_mobile"] or None, "address": v["address"] or None,
         "district": v["district"] or None, "state": v["state"] or None, "pin": v["pin"] or None,
         "passport_no": v["passport_no"] or None, "passport_issue": to_date(v["passport_issue"]),
         "passport_expiry": to_date(v["passport_expiry"]), "passport_place": v["passport_place"] or None,
         "ecr": v["ecr"] if v["ecr"] in ("ECR", "ECNR") else None, "profession": v["profession"] or None,
         "referrer_id": int(v["referrer_id"]) if v["referrer_id"].isdigit() else None,
         "whatsapp_consent": bool(v["whatsapp_consent"]),
+        "marital_status": v["marital_status"] if v["marital_status"] in ("Married", "Unmarried") else None,
     })
     if photo:
         execute("INSERT INTO documents (customer_id, kind, path, uploaded_by) VALUES (%s, 'profile_photo', %s, %s)"

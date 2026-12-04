@@ -167,10 +167,13 @@ def nav_counts():
 
 
 from common.stages import stage_label  # noqa: E402
+from common.airports import AIRLINES, AIRPORTS, airline_from_flight, airport_label  # noqa: E402
+from common.phones import COUNTRY_CODES, show_mobile, split_mobile  # noqa: E402
 
-templates.env.filters.update(inr=inr, dmy=dmy, mask_passport=mask_passport, hm=hm, hm_str=hm_str, ago=ago, stage=stage_label)
+templates.env.filters.update(inr=inr, dmy=dmy, mask_passport=mask_passport, hm=hm, hm_str=hm_str, ago=ago, stage=stage_label, phone=show_mobile)
 templates.env.globals.update(biz=BUSINESS, wa_link=wa_link, page_url=page_url, today=date.today, asset=asset, icon=icon,
-                             nav_counts=nav_counts)
+                             nav_counts=nav_counts, AIRPORTS=AIRPORTS, AIRLINES=AIRLINES, airport_label=airport_label,
+                             airline_from_flight=airline_from_flight, COUNTRY_CODES=COUNTRY_CODES, split_mobile=split_mobile)
 
 
 async def form_data(request: Request):

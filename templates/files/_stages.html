@@ -95,14 +95,28 @@
     {% endcall %}
     {% endfor %}
 
+    {# Departed is the last step: it waits for the visa and every stage that is not cancelled (routes/files.py departure_blockers) #}
+    {% set still_open = [] %}
+    {% if not f.visa_id %}{% set _ = still_open.append('Visa attached') %}{% endif %}
+    {% for s in services if s.status not in ('done', 'cancelled') %}{% set _ = still_open.append(SERVICES[s.service].label) %}{% endfor %}
     {% call row(0, 'Departed', 'done' if f.status == 'departed' else 'pending', last=true) %}
       <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ services | length + 3 }}. Departed</span>
         {{ pill('Done', 'green') if f.status == 'departed' else pill('Pending') }}
         {% if can_write and f.status == 'active' %}
-        <button hx-post="/app/files/{{ f.id }}/departed" hx-target="#stages" hx-swap="outerHTML" data-confirm="Mark #{{ f.serial_no }} as departed?"
-                class="ml-auto h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold">Mark departed</button>
+        <button hx-post="/app/files/{{ f.id }}/departed" hx-target="#stages" hx-swap="outerHTML"
+                {% if not still_open %}data-confirm="Mark #{{ f.serial_no }} as departed?"{% endif %}
+                class="ml-auto h-10 px-3 rounded-lg border text-sm font-semibold {{ 'border-slate-200 text-slate-400' if still_open else 'border-slate-300' }}">Mark departed</button>
+        {% elif f.status == 'departed' and user.role == 'owner' %}
+        <button hx-post="/app/files/{{ f.id }}/undepart" hx-target="#stages" hx-swap="outerHTML" data-confirm="Undo departed for #{{ f.serial_no }}? The file becomes active again."
+                class="ml-auto h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold">Undo departed</button>
         {% endif %}</div>
+      {% if f.status == 'active' and still_open %}
+      <p class="text-sm text-amber-700">Waits for {{ still_open | join(', ') }}</p>
+      {% elif f.status == 'departed' and still_open %}
+      <p class="text-sm text-red-700">Departed while {{ still_open | join(', ') }} {{ 'was' if still_open | length == 1 else 'were' }} still open</p>
+      {% else %}
       <p class="text-sm text-slate-500">File closes when all dues are settled</p>
+      {% endif %}
     {% endcall %}
   </ol>
 </section>

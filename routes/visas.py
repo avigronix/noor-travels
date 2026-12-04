@@ -11,7 +11,7 @@ from common.db import audit, fetch_all, fetch_one, insert, paginate, transaction
 from common.hijri import to_gregorian
 from common.messages import queue_message
 from common.stages import next_step, to_date
-from common.uploads import save_photo
+from common.uploads import photo_from_form
 from common.web import form_data, pager, render
 
 router = APIRouter(prefix="/app/visas", tags=["visas"])
@@ -82,10 +82,11 @@ def create_visa(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         errors["visa_date_hijri"] = "Write the Hijri date as DD-MM-YYYY, e.g. 14-05-1448."
     if fetch_one("SELECT 1 FROM visas WHERE visa_no = %s", (v["visa_no"],)):
         errors["visa_no"] = "This visa number is already saved."
-    photo, err = save_photo(form.get("photo"), "visa") if not errors else (None, None)
+    photo, err = photo_from_form(form, "visa")
     if err:
         errors["photo"] = err
     if errors:
+        v["photo_saved"] = photo or ""
         ctx = _list_ctx(attach=int(v["file_id"]) if v["file_id"].isdigit() else None)
         return render(request, "visas/list.html", {**ctx, "errors": errors, "v": v})
 

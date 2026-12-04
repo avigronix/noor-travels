@@ -49,6 +49,11 @@
 .js-reveal [data-reveal="right"] { transform: translateX(36px); }
 .js-reveal [data-reveal="zoom"] { transform: scale(.94); }
 .js-reveal [data-reveal].is-in { opacity: 1; transform: none; }
+/* phones / tablets: side reveals rise from below instead, so a not-yet-shown block never widens the page */
+@media (max-width: 1023px) {
+  .js-reveal [data-reveal="left"], .js-reveal [data-reveal="right"] { transform: translateY(28px); }
+}
+.site main { overflow-x: clip; }      /* side reveals and decorative blobs never widen the page */
 @media (prefers-reduced-motion: reduce) {
   .js-reveal [data-reveal] { opacity: 1; transform: none; transition: none; }
 }

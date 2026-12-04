@@ -32,8 +32,8 @@ def portal_login_submit(request: Request, mobile: str = Form(""), dob: str = For
     digits = digits[2:] if len(digits) == 12 and digits.startswith("91") else digits
     born = to_date(dob)
     ctx = {"mobile": digits, "dob": dob}
-    if len(digits) != 10 or not born:
-        return render(request, "portal/login.html", {**ctx, "error": "Please enter your 10-digit mobile number and date of birth."})
+    if not 8 <= len(digits) <= 13 or not born:
+        return render(request, "portal/login.html", {**ctx, "error": "Please enter your mobile number (with country code if not Indian) and date of birth."})
     people = fetch_all("SELECT id, dob, portal_failed, portal_locked_until FROM customers WHERE mobile = %s LIMIT 20", (digits,))
     now = datetime.now(timezone.utc)
     locked = [p for p in people if p["portal_locked_until"] and p["portal_locked_until"] > now]

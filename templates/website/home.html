@@ -229,8 +229,10 @@
   <div data-reveal class="rounded-3xl border border-slate-200 bg-white px-5 py-6 sm:px-8 flex flex-col gap-4 lg:flex-row lg:items-center">
     <h2 class="font-display text-xl font-semibold text-brand-navy lg:mr-4 shrink-0">हम इन देशों के लिए काम करते हैं</h2>
     <div class="flex flex-wrap gap-2">
-      {% for c in ["सऊदी अरब", "यूएई (दुबई)", "कुवैत", "क़तर", "ओमान", "बहरीन"] %}
-      <span class="inline-flex items-center gap-2 rounded-full bg-[#F5F8FC] border border-slate-200 px-4 py-2 text-sm font-semibold text-brand-navy">{{ icon('flag', 'icon-sm text-brand-red') }}{{ c }}</span>
+      {# Flags: flag-icons (MIT, static/img/flags/LICENSE.txt) – real SVG files, so Windows shows them too (emoji flags do not) #}
+      {% for code, c in [("sa", "सऊदी अरब"), ("ae", "यूएई (दुबई)"), ("kw", "कुवैत"), ("qa", "क़तर"), ("om", "ओमान"), ("bh", "बहरीन")] %}
+      <span class="inline-flex items-center gap-2 rounded-full bg-[#F5F8FC] border border-slate-200 pl-2 pr-4 py-1.5 text-sm font-semibold text-brand-navy">
+        <img src="{{ asset('img/flags/' ~ code ~ '.svg') }}" alt="" width="28" height="21" loading="lazy" class="w-7 h-[21px] rounded-[3px] object-cover shadow-sm ring-1 ring-black/10">{{ c }}</span>
       {% endfor %}
     </div>
   </div>

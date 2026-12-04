@@ -1,5 +1,25 @@
 {# Form field macros – one column on phones, h-11 tap targets, inline errors (CLAUDE rules 7). #}
 
+{# Mobile with a country code: <name>_cc (91, 966, 971 …) + <name>. The server joins them (common/phones.py).
+   `cc` is passed back after a form error so the chosen code stays. #}
+{% macro mobile_input(name, label, value="", error=None, required=false, cc=None, hint="", cls="", attrs="") -%}
+{% set _cc, _num = split_mobile(value) %}
+{% set code = cc or _cc %}
+{% set num = (value[code | length:] if (cc and cc != '91' and (value or '').startswith(cc)) else (_num if not cc or cc == _cc else (value or ''))) %}
+<div class="flex flex-col gap-1 min-w-0 text-sm font-medium text-slate-700 {{ cls }}">
+  <span>{{ label }}{% if required %} <span class="text-brand-red">*</span>{% endif %}</span>
+  <span class="flex h-11 w-full min-w-0 overflow-hidden rounded-lg border bg-white focus-within:border-brand-blue focus-within:ring-2 focus-within:ring-brand-blue/20 {{ 'border-red-400 bg-red-50/40' if error else 'border-slate-300' }}">
+    <select name="{{ name }}_cc" aria-label="Country code" title="Country code"
+            class="h-full w-[6.75rem] sm:w-auto shrink-0 !border-0 !border-r !border-slate-200 bg-slate-50 pl-2 pr-7 text-[15px] font-semibold !shadow-none !ring-0 outline-none">
+      {% for c, country, _n in COUNTRY_CODES %}<option value="{{ c }}" {{ 'selected' if c == code }}>+{{ c }} {{ country }}</option>{% endfor %}
+    </select>
+    <input name="{{ name }}" type="tel" aria-label="{{ label }}" inputmode="numeric" value="{{ num }}" autocomplete="off" {% if required %}required{% endif %} {{ attrs | safe }}
+           class="min-w-0 flex-1 px-3 font-normal text-[15px] !border-0 !shadow-none !ring-0 outline-none bg-transparent">
+  </span>
+  {% if error %}<span class="text-xs font-medium text-red-700">{{ error }}</span>{% elif hint %}<span class="text-xs font-normal text-slate-500">{{ hint }}</span>{% endif %}
+</div>
+{%- endmacro %}
+
 {% macro input(name, label, value="", error=None, type="text", required=false, placeholder="", attrs="", hint="", cls="") -%}
 <label class="flex flex-col gap-1 min-w-0 text-sm font-medium text-slate-700 {{ cls }}">
   <span>{{ label }}{% if required %} <span class="text-brand-red">*</span>{% endif %}</span>

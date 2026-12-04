@@ -1,35 +1,47 @@
 {# Edit one customer's details – also for ticket-only customers who have no visa file (FR-17.1). #}
 {% extends "layouts/app.html" %}
-{% from "partials/_fields.html" import input, select, btn, page_head %}
+{% from "partials/_fields.html" import input, select, btn, page_head, mobile_input %}
 {% block page_title %}Edit {{ c.name }}{% endblock %}
 {% block content %}
 {% set e = errors %}
 <p class="text-sm text-slate-500"><a href="/app/customers" class="text-brand-blue">Customers</a> / <a href="/app/customers/{{ c.id }}" class="text-brand-blue">{{ c.name }}</a> / Edit</p>
 <div class="mt-2 mb-5">{{ page_head("Edit customer", "Changes apply to every file and ticket of this person.", "user") }}</div>
 {% if e %}<div role="alert" class="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><strong>Please check the highlighted fields.</strong></div>{% endif %}
-<form method="post" action="/app/customers/{{ c.id }}" enctype="multipart/form-data" class="flex flex-col gap-4 pb-28 lg:pb-0">
+<form method="post" action="/app/customers/{{ c.id }}" enctype="multipart/form-data" data-pp-scope="file" class="flex flex-col gap-4 pb-28 lg:pb-0">
   <section class="card p-4 sm:p-6">
     <h2 class="font-display text-lg font-semibold text-brand-navy mb-4">Personal &amp; contact</h2>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {{ input("name", "Full name (as on passport)", c.name, e.name, required=true) }}
       {{ input("father_name", "Father's name", c.father_name) }}
       {{ input("dob", "Date of birth", c.dob, type="date", hint="Used for the customer portal login") }}
-      {{ input("mobile", "Mobile (WhatsApp)", c.mobile, e.mobile, type="tel", required=true, attrs='inputmode="numeric"') }}
-      {{ input("family_mobile", "Family contact mobile", c.family_mobile, type="tel") }}
+      {{ select("marital_status", "Married / Unmarried", [("Married", "Married"), ("Unmarried", "Unmarried")], c.marital_status or '', blank="Select…") }}
+      {{ mobile_input("mobile", "Mobile (WhatsApp)", c.mobile, e.mobile, required=true, cc=c.mobile_cc) }}
+      {{ mobile_input("family_mobile", "Family contact mobile", c.family_mobile, e.family_mobile, cc=c.family_mobile_cc) }}
       {{ input("profession", "Profession", c.profession) }}
       {{ input("address", "Address (village, post)", c.address) }}
+      {{ input("pin", "PIN", c.pin, e.pin, attrs='inputmode="numeric" maxlength="6" data-pin', hint="District and state fill in from the PIN") }}
       {{ input("district", "District", c.district) }}
       {{ select("state", "State", states, c.state or '', blank="—") }}
-      {{ input("pin", "PIN", c.pin, e.pin, attrs='inputmode="numeric" maxlength="6"') }}
       {% set ref_opts = [] %}{% for r in referrers %}{% set _ = ref_opts.append((r.id, r.name ~ (' (' ~ r.place ~ ')' if r.place else ''))) %}{% endfor %}
       {{ select("referrer_id", "Reference person", ref_opts, c.referrer_id or '', blank="No reference") }}
-      <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Profile photo (optional)
-        <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" class="h-11 py-2 text-sm font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:font-semibold">
-        {% if e.photo %}<span class="text-xs text-red-700">{{ e.photo }}</span>{% endif %}</label>
+      <div data-photo-field class="flex flex-col gap-1 text-sm font-medium text-slate-700">Profile photo (optional)
+        <div class="flex items-center gap-3">
+          {% set shown = c.photo_saved or c.photo %}
+          <span class="grid place-items-center shrink-0 w-14 h-14 rounded-full bg-brand-navy/10 text-brand-navy font-bold overflow-hidden">
+            <img data-photo-preview src="{{ '/app/uploads/' ~ shown if shown else '' }}" alt="Profile photo" class="w-full h-full object-cover" {{ '' if shown else 'hidden' }}>
+            <span data-photo-placeholder {{ 'hidden' if shown }} aria-hidden="true">{{ (c.name or '?')[:1] | upper }}</span>
+          </span>
+          <input type="file" name="photo" accept="image/jpeg,image/png,image/webp" data-max-side="1600" class="min-w-0 flex-1 h-11 py-2 text-sm font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:font-semibold">
+        </div>
+        <input type="hidden" name="photo_saved" value="{{ c.photo_saved or '' }}">
+        <span data-photo-note class="text-xs font-normal {{ 'text-red-700' if e.photo else 'text-slate-500' }}">{% if e.photo %}{{ e.photo }}{% elif c.photo_saved %}Photo kept from your last try.{% endif %}</span></div>
     </div>
   </section>
   <section class="card p-4 sm:p-6">
-    <h2 class="font-display text-lg font-semibold text-brand-navy mb-4">Passport</h2>
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="font-display text-lg font-semibold text-brand-navy">Passport</h2>
+      <button type="button" data-pp-scan class="h-11 inline-flex items-center gap-2 px-4 rounded-lg bg-brand-orange text-brand-navy text-sm font-semibold shadow-sm hover:brightness-95 disabled:opacity-60">{{ icon('passport', 'icon-sm') }} Scan passport</button>
+    </div>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {{ input("passport_no", "Passport number", c.passport_no, e.passport_no, attrs='autocapitalize="characters" maxlength="12"') }}
       {{ input("passport_issue", "Issue date", c.passport_issue, type="date") }}
@@ -44,4 +56,5 @@
     {{ btn("Save changes", cls="flex-1 lg:flex-none") }}
   </div>
 </form>
+{% include "partials/_passport_scan.html" %}
 {% endblock %}

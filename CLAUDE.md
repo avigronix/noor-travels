@@ -15,6 +15,9 @@ spacing, wording and states into Jinja + Tailwind. They are design markup, not c
 - **Python 3.10** on the server (system Python, nothing else may be installed). Do not use 3.11+ features
   (`tomllib`, `ExceptionGroup`, `typing.Self`, `StrEnum`, `except*`). `X | None` and `match` are fine.
 - No Node / npm / React / Alpine. Tiny vanilla JS only in `static/js/app.js`, event-delegated.
+  One exception: passport scan (`static/js/passport-scan.js` + Tesseract OCR in `static/vendor/tesseract/`, self-hosted)
+  runs in the staff browser, is loaded only on the first "Scan passport" click and ends its OCR workers after each scan.
+  Dialog: `templates/partials/_passport_scan.html`; fields of the nearest `[data-pp-scope="file"|"pax"]` are filled.
 
 ## Folder structure (keep it this flat)
 

@@ -12,7 +12,7 @@
     <div class="mt-auto flex gap-2 pt-1">
       {% if user.role == 'owner' %}<a href="/app/partners/{{ p.id }}/edit" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Edit rates</a>{% endif %}
       <a href="/app/payments?party={{ p.id }}&amp;direction=out" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Statement</a>
-      {% if p.mobile %}<a href="tel:{{ p.mobile }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm">Call</a>{% endif %}
+      {% if p.mobile %}<a href="tel:{{ p.mobile | phone | replace(' ', '') }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm">Call</a>{% endif %}
     </div>
   </article>
   {% endfor %}

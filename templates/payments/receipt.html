@@ -26,7 +26,7 @@
       <p class="text-sm">Date: {{ p.paid_on | dmy }}</p>
     </div>
   </header>
-  <p class="mt-4 text-sm"><strong>Received from:</strong> {{ p.name }}{% if p.serial_no %} (File #{{ p.serial_no }}){% elif p.ticket_no %} (Ticket T-{{ p.ticket_no }}){% endif %}{% if p.district %}, {{ p.district }}{% endif %}{% if p.state %}, {{ p.state }}{% endif %} · Mobile {{ p.mobile }}</p>
+  <p class="mt-4 text-sm"><strong>Received from:</strong> {{ p.name }}{% if p.serial_no %} (File #{{ p.serial_no }}){% elif p.ticket_no %} (Ticket T-{{ p.ticket_no }}){% endif %}{% if p.district %}, {{ p.district }}{% endif %}{% if p.state %}, {{ p.state }}{% endif %} · Mobile {{ p.mobile | phone }}</p>
   <table class="mt-4 w-full text-sm border border-slate-200">
     <thead class="bg-slate-50"><tr><th class="text-left px-3 py-2">Description</th><th class="text-left px-3 py-2 w-24">SAC</th><th class="text-right px-3 py-2 w-36">Amount (₹)</th></tr></thead>
     <tbody>

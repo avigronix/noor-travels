@@ -183,7 +183,7 @@ document.addEventListener("change", (e) => {
 
 document.addEventListener("input", (e) => {
   const form = regForm(e.target);
-  if (form && (e.target.matches("[data-cost]") || e.target.matches("[data-service-charge]"))) updateTotals(form);
+  if (form && (e.target.matches("[data-cost], [data-service-charge], [data-sc-part]"))) updateTotals(form);
 });
 
 document.addEventListener("click", (e) => {
@@ -212,9 +212,13 @@ function updateTotals(form) {
     const sell = $("input[name$='.sell']", sec), cost = $("input[name$='.cost']", sec);
     costs += numOf(sell && sell.value ? sell.value : cost ? cost.value : 0);
   });
-  const sc = numOf(($("[data-service-charge]", form) || {}).value);
+  // service charge = sum of its parts (Visa stamping, GAMCA fees, Skill test, Emigration, Others)
+  const parts = $$("[data-sc-part]", form);
+  const sc = parts.length ? parts.reduce((s, i) => s + numOf(i.value), 0) : numOf(($("[data-service-charge]", form) || {}).value);
   const gst = Number(form.dataset.gst || 0), cap = Number(form.dataset.cap || 0);
   const c = $("[data-costs]", form), t = $("[data-total]", form), w = $("[data-cap-warn]", form);
+  const st = $("[data-sc-total]", form);
+  if (st) st.textContent = inr(sc) + (gst ? " + GST " + gst + "% = " + inr(sc + (sc * gst) / 100) : "");
   if (c) c.textContent = inr(costs);
   if (t) t.textContent = inr(sc + (sc * gst) / 100 + costs);
   if (w) w.hidden = !(cap && sc > cap);
@@ -242,8 +246,9 @@ document.addEventListener("click", (e) => {
   if (!row) return;
   $("input[name=pax_customer_id]", row).value = use.dataset.useCustomer;
   $("[data-pax-linked]", row).textContent = `Linked to ${use.dataset.name} (existing customer)`;
-  const nameBox = $("input[name=pax_name]", row);
-  if (nameBox && !nameBox.value) nameBox.value = use.dataset.name;
+  const first = $("input[name=pax_first]", row), last = $("input[name=pax_last]", row);
+  if (first && !first.value) first.value = use.dataset.first || use.dataset.name;
+  if (last && !last.value) last.value = use.dataset.last || "";
   use.closest("[id^=pax-lookup]").innerHTML = "";
 });
 
@@ -405,3 +410,161 @@ function initReveal(root) {
 }
 document.addEventListener("DOMContentLoaded", () => initReveal(document));
 document.addEventListener("htmx:load", (e) => initReveal(e.target));
+
+// ---------- photo uploads (profile + visa): shrink big phone photos, then show a preview ----------
+// Phone cameras give 3–15 MB photos; the server takes 5 MB and nginx 6 MB, and slow networks choke on them.
+// So the photo is redrawn in the browser at most `data-max-side` px as JPEG before the form is sent.
+const PHOTO_LIMIT = 5 * 1024 * 1024;
+async function shrinkPhoto(file, maxSide) {
+  if (!file.type.startsWith("image/") || !window.createImageBitmap) return file;
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
+    if (scale === 1 && file.size <= 900 * 1024) { bmp.close && bmp.close(); return file; }
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bmp.width * scale);
+    canvas.height = Math.round(bmp.height * scale);
+    canvas.getContext("2d").drawImage(bmp, 0, 0, canvas.width, canvas.height);
+    bmp.close && bmp.close();
+    const blob = await new Promise((done) => canvas.toBlob(done, "image/jpeg", 0.85));
+    if (!blob || blob.size >= file.size) return file;
+    return new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg", lastModified: Date.now() });
+  } catch (_) {
+    return file;            // e.g. HEIC on a browser that cannot read it – the server explains the error
+  }
+}
+function kb(n) { return n >= 1024 * 1024 ? (n / 1024 / 1024).toFixed(1) + " MB" : Math.round(n / 1024) + " KB"; }
+
+document.addEventListener("change", async (e) => {
+  const input = e.target;
+  if (!input.matches('input[type="file"][name="photo"]') || !input.files.length) return;
+  const box = input.closest("[data-photo-field]") || input.parentElement;
+  const note = $("[data-photo-note]", box);
+  const form = input.form;
+  const buttons = form ? $$('button[type="submit"]', form) : [];
+  const original = input.files[0];
+  if (note) { note.className = note.className.replace("text-red-700", "text-slate-500"); note.textContent = "Preparing photo…"; }
+  buttons.forEach((b) => (b.disabled = true));
+
+  const file = await shrinkPhoto(original, parseInt(input.dataset.maxSide || "1600", 10));
+  if (file !== original && window.DataTransfer) {
+    try { const dt = new DataTransfer(); dt.items.add(file); input.files = dt.files; } catch (_) {}
+  }
+  const sent = input.files[0];
+  const saved = $('input[name="photo_saved"]', box);
+  if (saved) saved.value = "";              // a new photo replaces the one kept from the last try
+
+  const img = $("[data-photo-preview]", box);
+  if (img && sent.type.startsWith("image/")) {
+    if (img.dataset.blob) URL.revokeObjectURL(img.dataset.blob);
+    img.dataset.blob = URL.createObjectURL(sent);
+    img.src = img.dataset.blob;
+    img.hidden = false;
+    const ph = $("[data-photo-placeholder]", box);
+    if (ph) ph.hidden = true;
+  }
+  const label = $("[data-photo-label]", box);
+  if (label) label.textContent = "Change photo";
+  if (note) {
+    if (sent.size > PHOTO_LIMIT) {
+      note.className = note.className.replace("text-slate-500", "text-red-700");
+      note.textContent = "This photo is " + kb(sent.size) + " – please choose a smaller one (max 5 MB).";
+    } else {
+      note.textContent = (file !== original ? "Made smaller: " + kb(original.size) + " → " + kb(sent.size) : kb(sent.size)) + " · ready, press Save";
+    }
+  }
+  buttons.forEach((b) => (b.disabled = false));
+});
+
+// ---------- passport scan: the reader (static/js/passport-scan.js + OCR library) loads only on the first click ----------
+document.addEventListener("click", (e) => {
+  const btn = e.target.closest("[data-pp-scan]");
+  const dlg = btn && document.getElementById("pp-scan");
+  if (!dlg) return;
+  if (window.ppScan) { window.ppScan.open(btn); return; }
+  btn.disabled = true;
+  const s = document.createElement("script");
+  s.src = dlg.dataset.src;
+  s.onload = () => { btn.disabled = false; if (window.ppScan) window.ppScan.open(btn); };
+  s.onerror = () => { btn.disabled = false; s.remove(); alert("Could not load the passport reader – check the internet and try again."); };
+  document.head.appendChild(s);
+});
+
+// ---------- customer forms: PIN code fills district + state (routes/pincode.py, India Post data, cached) ----------
+// The PIN fills the district / state of its own block: a ticket passenger row ([data-address-scope]) or the form.
+document.addEventListener("input", async (e) => {
+  const input = e.target.closest("input[data-pin]");
+  if (!input) return;
+  const pin = input.value.replace(/\D/g, "");
+  if (pin.length !== 6 || pin === input.dataset.lastPin) return;
+  input.dataset.lastPin = pin;
+  const scope = input.closest("[data-address-scope]") || input.form;
+  const label = input.closest("label");
+  const hint = label && $$("span", label).find((s) => s.classList.contains("text-xs"));
+  if (hint) { hint.dataset.text = hint.dataset.text || hint.textContent; hint.textContent = "Finding district…"; }
+  let data = { found: false };
+  try { data = await (await fetch("/app/pincode?pin=" + pin, { headers: { Accept: "application/json" } })).json(); } catch (_) {}
+  if (pin !== input.value.replace(/\D/g, "")) return;        // the user typed another PIN meanwhile
+  if (!data.found) { if (hint) hint.textContent = "PIN not found – please type district and state."; return; }
+  const district = scope && $('input[name$="district"]', scope);
+  const state = scope && $('select[name$="state"]', scope);
+  if (district) district.value = data.district;
+  if (state) {
+    let opt = [...state.options].find((o) => o.value.toLowerCase() === data.state.toLowerCase());
+    if (!opt) { opt = new Option(data.state, data.state); state.add(opt, state.options[state.options.length - 1]); }
+    state.value = opt.value;
+  }
+  if (hint) hint.textContent = "✓ " + data.district + ", " + data.state + " (from PIN)";
+});
+
+// ---------- registration: Profession fills the Skill test trade (with its test code) ----------
+document.addEventListener("input", (e) => {
+  const prof = e.target.closest("input[data-profession]");
+  const form = prof && prof.form;
+  if (form) {
+    const trade = form.elements["skill_test.trade"];
+    const name = prof.value.trim().toLowerCase();
+    const match = name && $$("#skill-trades option").find((o) => o.value.toLowerCase().startsWith(name + " – "));
+    if (trade && match && (!trade.value || trade.dataset.auto === "1")) {
+      trade.value = match.value;
+      trade.dataset.auto = "1";               // filled by us – a later profession change may replace it
+    }
+    return;
+  }
+  // the user typed in the trade box themself – stop replacing it from the profession
+  if (e.target.matches && e.target.matches('input[name="skill_test.trade"]') && e.isTrusted) delete e.target.dataset.auto;
+});
+
+// ---------- ticket desk: full airport name under From / To, airline name under Flight no. ----------
+// Names come from common/airports.py (JSON in the form). The server does the same lookup when saving.
+let airportNames = null, airlineNames = null;
+function jsonFrom(id) { try { return JSON.parse(document.getElementById(id).textContent); } catch (_) { return {}; } }
+document.addEventListener("input", (e) => {
+  const box = e.target.closest("input[data-airport], input[data-flight-no]");
+  if (!box) return;
+  if (box.matches("[data-airport]")) {
+    airportNames = airportNames || jsonFrom("airport-names");
+    const t = box.value.trim();
+    const head = t.split(/[\s–-]/)[0].toUpperCase();
+    let code = airportNames[head] ? head : "";
+    if (!code && t.length >= 3) {          // a city name typed instead of the code
+      code = Object.keys(airportNames).find((k) => airportNames[k][0].toLowerCase().startsWith(t.toLowerCase())) || "";
+    }
+    const out = $("[data-airport-name]", box.closest("label"));
+    const a = airportNames[code];
+    if (out) out.textContent = a ? (code !== head ? code + " · " : "") + a[0] + " – " + a[1] + ", " + a[2] : (t.length >= 3 ? "Not in the list – the code is kept as typed" : "");
+  } else {
+    airlineNames = airlineNames || jsonFrom("airline-names");
+    const s = box.value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const out = $("[data-airline-name]", box.closest("label"));
+    if (out) out.textContent = s.length >= 3 ? (airlineNames[s.slice(0, 2)] || "Airline code " + s.slice(0, 2)) : "";
+  }
+});
+
+// ---------- inputs with a suggestion list (Skill test trade): open the list on click, not only on typing ----------
+document.addEventListener("click", (e) => {
+  const input = e.target.closest("input[data-picker][list]");
+  if (input && !input.value && typeof input.showPicker === "function") {
+    try { input.showPicker(); } catch (_) {}
+  }
+});

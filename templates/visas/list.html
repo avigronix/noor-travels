@@ -28,11 +28,14 @@
       {{ input("profession", "Profession", v.profession, e.profession, required=true, placeholder="e.g. House Driver") }}
       {% set ff = [] %}{% for f in free_files %}{% set _ = ff.append((f.id, '#' ~ f.serial_no ~ ' ' ~ f.name ~ ' (no visa yet)')) %}{% endfor %}
       {{ select("file_id", "Attach to file", ff, v.file_id or attach, blank="Keep free for now", cls="sm:col-span-2") }}
-      <label class="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3 cursor-pointer">
-        <span class="text-sm"><strong class="block">Visa photo</strong><span class="text-slate-500">One photo of the visa – camera or gallery (JPG/PNG/WEBP, max 5 MB)</span>
-          {% if e.photo %}<span class="block text-red-700 text-xs">{{ e.photo }}</span>{% endif %}</span>
-        <span class="shrink-0 h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Add photo</span>
-        <input type="file" name="photo" accept="image/*" capture="environment" class="sr-only">
+      <label data-photo-field class="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3 cursor-pointer">
+        {% set kept = v.photo_saved if v else '' %}
+        <img data-photo-preview src="{{ '/app/uploads/' ~ kept if kept else '' }}" alt="Visa photo" class="shrink-0 w-16 h-16 rounded-lg object-cover border border-slate-200" {{ '' if kept else 'hidden' }}>
+        <span class="min-w-0 flex-1 text-sm"><strong class="block">Visa photo</strong><span class="text-slate-500">One photo of the visa – camera or gallery. Big phone photos are made smaller before upload.</span>
+          <span data-photo-note class="block text-xs {{ 'text-red-700' if e.photo else 'text-slate-500' }}">{% if e.photo %}{{ e.photo }}{% elif kept %}Photo kept from your last try.{% endif %}</span></span>
+        <span class="shrink-0 h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold"><span data-photo-label>{{ 'Change' if kept else 'Add photo' }}</span></span>
+        <input type="file" name="photo" accept="image/*" capture="environment" data-max-side="2200" class="sr-only">
+        <input type="hidden" name="photo_saved" value="{{ kept or '' }}">
       </label>
       <div class="sm:col-span-2 flex justify-end">{{ btn("Save visa", "navy") }}</div>
     </form>

@@ -8,7 +8,14 @@ from datetime import date, datetime, time
 from common.db import fetch_all, fetch_one, insert
 
 CITIES = ["", "Lucknow", "Patna", "Delhi", "Mumbai", "Ranchi", "Other"]
-AGENCIES = ["", "Alif, Mumbai", "Siddiqui Travel (SQT), Mumbai", "Other"]
+# States offered on customer forms (a PIN lookup adds any other state to the list in the browser)
+STATES = ["Uttar Pradesh", "Bihar", "Jharkhand", "West Bengal", "Other"]
+# Skill test centres the office uses most; anything else is "Other" (owner's list)
+SKILL_CITIES = ["", "Lucknow", "Siwan", "Patna", "Hata", "Delhi", "Other"]
+# Visa stamping: city and agency (chosen on the registration form, used by the stamping / contract stages)
+VISA_CITIES = ["Delhi", "Mumbai"]
+FILE_AGENCIES = ["Alif", "Siddique", "Ellroy"]
+AGENCIES = [""] + FILE_AGENCIES + ["Other"]
 
 # Process order (FR-2.4, FR-4.1). sort_order in file_services follows this list.
 SERVICES = {
@@ -28,45 +35,44 @@ SERVICES = {
         "required": ["sponsor", "slip"],
     },
     "medical": {
-        "label": "GAMCA medical", "note": "Wafid (GAMCA) approved centre · ₹9,500 per attempt", "color": "bg-teal-600",
-        "fields": [("centre", "Medical centre", ["", "Approved centre", "Al Arouba", "Shivvir", "Other"], ""),
+        "label": "GAMCA medical", "note": "Wafid (GAMCA) approved centre · fill the cost only if the office collects it", "color": "bg-teal-600",
+        "fields": [("centre", "Medical centre", "text", "Type the centre name"),
                    ("city", "City", CITIES, ""), ("slip", "Wafid slip no.", "text", ""), ("date", "Date", "date", ""),
-                   ("time", "Time", "time", ""), ("result", "Result", ["Pending", "Fit", "Unfit"], ""),
-                   ("cost", "Cost (₹)", "number", "")],
+                   ("result", "Result", ["Pending", "Fit", "Unfit"], ""),
+                   ("cost", "Cost (₹) – optional", "number", "Only if collected")],
         "required": ["centre", "date", "result"],
         "appointment": True, "fail": "Unfit", "pass": "Fit",
     },
     "skill_test": {
         "label": "Skill test", "note": "Skill Verification Program test in India", "color": "bg-orange-500",
-        "fields": [("centre", "Test centre", "text", "e.g. Hala"), ("city", "City", CITIES, ""),
-                   ("trade", "Trade", "text", ""), ("date", "Date", "date", ""), ("time", "Time", "time", ""),
+        "fields": [("centre", "Test centre", "text", "e.g. Hala"), ("city", "City", SKILL_CITIES, ""),
+                   ("trade", "Trade", "text", "Click to choose, or type"), ("date", "Date", "date", ""), ("time", "Time", "time", ""),
                    ("result", "Result", ["Pending", "Pass", "Fail"], ""), ("cost", "Cost (₹)", "number", "")],
         "required": ["centre", "date", "result"],
         "appointment": True, "fail": "Fail", "pass": "Pass",
     },
     "mofa": {
-        "label": "MOFA", "note": "Mail for MOFA and VFS reference", "color": "bg-brand-blue",
-        "fields": [("mail", "Mail for MOFA date", "date", ""), ("app", "MOFA application no.", "text", ""),
-                   ("vfsref", "VFS reference no.", "text", "e.g. 8028XXXXX")],
-        "required": ["mail", "vfsref"],
+        "label": "MOFA", "note": "Mail for MOFA and MOFA application", "color": "bg-brand-blue",
+        "fields": [("mail", "Mail for MOFA date", "date", ""), ("app", "MOFA application no.", "text", "e.g. 8028XXXXX")],
+        "required": ["mail", "app"],
     },
     "vfs": {
         "label": "VFS appointment", "note": "Tasheer / VFS biometric", "color": "bg-brand-blue",
         "fields": [("city", "City", CITIES, ""), ("date", "Date", "date", ""), ("time", "Time", "time", ""),
                    ("ref", "Appointment no.", "text", "")],
-        "required": ["city", "date"],
+        "required": ["date", "time"],            # only date + time are needed to mark VFS done
         "appointment": True, "needs": ["mofa"],
     },
     "stamping": {
-        "label": "Visa stamping", "note": "Through Mumbai agency · passport goes by courier", "color": "bg-brand-navy",
-        "fields": [("agency", "Mumbai agency", AGENCIES, ""), ("sent", "Documents sent on", "date", ""),
+        "label": "Visa stamping", "note": "Through the agency in Delhi or Mumbai · passport goes by courier", "color": "bg-brand-navy",
+        "fields": [("agency", "Agency", AGENCIES, ""), ("sent", "Documents sent on", "date", ""),
                    ("courier", "Courier & tracking no.", "text", ""), ("done", "Visa done date", "date", ""),
                    ("cost", "Charge (₹)", "number", "")],
         "required": ["agency", "done"],
         "needs": ["medical", "skill_test", "mofa", "vfs"],
     },
     "contract": {
-        "label": "Employment contract", "note": "Agreement through the Mumbai agency", "color": "bg-brand-navy",
+        "label": "Employment contract", "note": "Agreement through the agency", "color": "bg-brand-navy",
         "fields": [("agency", "Agency", AGENCIES, ""), ("date", "Date", "date", ""), ("cost", "Charge (₹)", "number", "")],
         "required": ["agency", "date"],
     },
@@ -223,6 +229,22 @@ def next_step(conn, file_id):
 def setting(key, default=""):
     row = fetch_one("SELECT value FROM settings WHERE key = %s", (key,))
     return row["value"] if row else default
+
+
+def take_file_serial(conn, wanted=None):
+    """File number for a new / renumbered file (FR-1.1). `wanted` is a number typed on the form – e.g. an
+    old paper-register file like #4480 – already checked as free. Without it (or when it equals the counter)
+    the next automatic number is used, skipping any number taken by hand. The counter always stays ahead of
+    every number given, so an automatic number can never clash. Runs inside the caller's transaction."""
+    row = conn.execute("SELECT value FROM settings WHERE key = 'next_file_serial' FOR UPDATE").fetchone()
+    counter = int(row["value"])
+    n = counter if wanted in (None, counter) else wanted
+    if n == counter:
+        while conn.execute("SELECT 1 FROM files WHERE serial_no = %s", (n,)).fetchone():
+            n += 1
+    if n >= counter:
+        conn.execute("UPDATE settings SET value = %s WHERE key = 'next_file_serial'", (str(n + 1),))
+    return n
 
 
 def next_serial(conn, key):

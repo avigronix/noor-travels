@@ -6,6 +6,10 @@ margin     = charges excl. GST − expenses   (owner only – templates hide it 
 """
 from common.db import fetch_one
 
+# Parts of the office's service charge on a visa file (owner's list). Their sum is files.service_charge (+GST).
+SERVICE_CHARGE_PARTS = [("stamping", "Visa stamping"), ("gamca", "GAMCA fees"), ("skill_test", "Skill test"),
+                        ("emigration", "Emigration charge"), ("other", "Others")]
+
 _TOTALS = """
     SELECT
       coalesce((SELECT sum(amount * (1 + gst_rate / 100)) FROM charges WHERE {col} = %(id)s), 0)::numeric(12,2) AS to_collect,

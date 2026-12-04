@@ -13,7 +13,9 @@ from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, transaction
 from common.messages import IST, queue_message
 from common.money import BOOKING_BALANCE_SQL, booking_totals, next_receipt_no
-from common.stages import next_serial, refresh_file_stage, setting, to_date, to_time
+from common.phones import join_mobile
+from common.airports import airline_from_flight, airport_code, clean_flight
+from common.stages import STATES, next_serial, refresh_file_stage, setting, to_date, to_time
 from common.web import form_data, num, pager, render
 
 router = APIRouter(prefix="/app/tickets", tags=["tickets"])
@@ -22,11 +24,6 @@ WRITE = require_role("owner", "staff")
 
 def _clean_pp(v):
     return "".join((v or "").split()).upper()
-
-
-def _clean_mob(v):
-    d = re.sub(r"\D", "", v or "")
-    return d[2:] if len(d) == 12 and d.startswith("91") else d
 
 
 @router.get("")
@@ -87,7 +84,7 @@ def ticket_list(request: Request, q: str = "", travel: str = "", supplier: str =
 def _form_ctx(mode, values=None, errors=None, booking=None, pax=None, legs=None):
     return {
         "mode": mode, "v": values or {}, "errors": errors or {}, "b": booking or {},
-        "pax": pax or [{}], "legs": legs or [{}],
+        "pax": pax or [{}], "legs": legs or [{}], "states": STATES,
         "suppliers": fetch_all("SELECT id, name FROM parties WHERE kind = 'supplier' AND is_active ORDER BY name LIMIT 30"),
         "banks": fetch_all("SELECT id, name FROM bank_accounts WHERE is_active ORDER BY id LIMIT 10"),
         "next_no": setting("next_ticket_no"), "active": "tickets",
@@ -127,7 +124,7 @@ def new_ticket(request: Request, customer_id: int | None = None, file_id: int | 
 def extra_row(request: Request, kind: str = "pax", user=Depends(WRITE)):
     """'+ Add passenger' / '+ Add connecting flight' – one empty row (FR-7.2)."""
     tpl = "tickets/_pax_row.html" if kind == "pax" else "tickets/_leg_row.html"
-    return render(request, tpl, {"p": {}, "l": {}, "removable": True, "errors": {}})
+    return render(request, tpl, {"p": {}, "l": {}, "removable": True, "errors": {}, "states": STATES})
 
 
 def _parse(form):
@@ -135,12 +132,17 @@ def _parse(form):
     v = {k: g(k) for k in ("supplier_id", "airline", "pnr", "cost_price", "selling_price", "received", "bank_account_id",
                            "mode_pay", "pay_ref", "file_id", "enquiry_id", "send_details", "travel_reminder", "status")}
     v["pnr"] = v["pnr"].upper().replace(" ", "")
-    cols = ["customer_id", "name", "passport", "expiry", "dob", "mobile", "address"]
+    cols = ["customer_id", "first", "last", "passport", "expiry", "dob", "mobile", "mobile_cc", "address", "pin",
+            "district", "state", "country"]
     lists = {c: form.getlist(f"pax_{c}") for c in cols}
     pax = []
-    for i in range(len(lists["name"])):
+    for i in range(len(lists["customer_id"])):
         p = {c: (lists[c][i] if i < len(lists[c]) else "").strip() for c in cols}
-        p["passport"], p["mobile"] = _clean_pp(p["passport"]), _clean_mob(p["mobile"])
+        p["passport"] = _clean_pp(p["passport"])
+        p["mobile_cc"] = p["mobile_cc"] or "91"
+        p["mobile"], p["mobile_err"] = join_mobile(p["mobile_cc"], p["mobile"], required=(i == 0))
+        # full name = first + last (the last box takes the father's name when there is no surname)
+        p["name"] = " ".join(x for x in (p["first"], p["last"]) if x)
         if p["name"] or p["customer_id"]:
             pax.append(p)
     lcols = ["from", "to", "date", "time", "flight"]
@@ -149,17 +151,17 @@ def _parse(form):
     for i in range(len(ll["from"])):
         l = {c: (ll[c][i] if i < len(ll[c]) else "").strip() for c in lcols}
         if l["from"] or l["to"]:
-            legs.append({"from_code": l["from"].upper(), "to_code": l["to"].upper(), "date": l["date"],
-                         "time": l["time"], "flight_no": l["flight"].upper()})
+            legs.append({"from_code": airport_code(l["from"]), "to_code": airport_code(l["to"]), "date": l["date"],
+                         "time": l["time"], "flight_no": clean_flight(l["flight"])})
     e = {}
     if not pax:
         e["pax"] = "Add at least one passenger."
     for i, p in enumerate(pax):
         if not p["customer_id"]:
             if not p["name"]:
-                e["pax"] = f"Passenger {i + 1}: enter the name."
-            elif not re.fullmatch(r"[6-9]\d{9}", p["mobile"]) and i == 0:
-                e["pax"] = f"Passenger {i + 1}: enter a 10-digit mobile."
+                e["pax"] = f"Passenger {i + 1}: enter the first name."
+            elif p["mobile_err"]:
+                e["pax"] = f"Passenger {i + 1}: {p['mobile_err']}"
             elif p["passport"] and not re.fullmatch(r"[A-Z0-9]{6,9}", p["passport"]):
                 e["pax"] = f"Passenger {i + 1}: check the passport number."
     if not legs:
@@ -186,8 +188,11 @@ def _pax_customer(conn, p, user):
     if row:
         return row["id"]
     c = insert("customers", {
-        "name": p["name"], "mobile": p["mobile"] or "", "passport_no": p["passport"] or None,
+        "name": p["name"], "first_name": p["first"] or None, "last_name": p["last"] or None,
+        "mobile": p["mobile"] or "", "passport_no": p["passport"] or None,
         "passport_expiry": to_date(p["expiry"]), "dob": to_date(p["dob"]), "address": p["address"] or None,
+        "pin": p["pin"] if re.fullmatch(r"\d{6}", p["pin"]) else None, "district": p["district"] or None,
+        "state": p["state"] or None, "country": p["country"] or "India",
         "created_by": user["id"],
     }, conn=conn)
     audit(user["id"], "create", "customer", c["id"], {"from": "ticket desk"}, conn=conn)
@@ -201,6 +206,11 @@ def _save_legs(conn, booking_id, legs):
         depart = datetime.combine(d, t, tzinfo=IST) if d and t else (datetime.combine(d, datetime.min.time(), tzinfo=IST) if d else None)
         insert("ticket_legs", {"booking_id": booking_id, "leg_no": i, "from_code": l["from_code"] or "?",
                                "to_code": l["to_code"] or "?", "depart_at": depart, "flight_no": l["flight_no"] or None}, conn=conn)
+
+
+def _airline(legs):
+    """Airline name from the first flight number (F3 1823 → flyadeal) – the form has no airline box any more."""
+    return next((a for a in (airline_from_flight(l["flight_no"]) for l in legs) if a), None)
 
 
 def _route(legs):
@@ -250,7 +260,7 @@ def create_ticket(request: Request, form=Depends(form_data), user=Depends(WRITE)
         supplier = int(v["supplier_id"]) if v["supplier_id"].isdigit() else None
         b = insert("ticket_bookings", {
             "ticket_no": no, "customer_id": ids[0], "file_id": file_id, "supplier_id": supplier,
-            "airline": v["airline"] or None, "pnr": v["pnr"] or None, "travel_date": to_date(legs[0]["date"]),
+            "airline": _airline(legs), "pnr": v["pnr"] or None, "travel_date": to_date(legs[0]["date"]),
             "cost_price": num(v["cost_price"]), "selling_price": num(v["selling_price"]), "created_by": user["id"],
         }, conn=conn)
         for cid in dict.fromkeys(ids):
@@ -331,7 +341,7 @@ def save_ticket(booking_id: int, request: Request, form=Depends(form_data), user
     with transaction() as conn:
         nb = conn.execute("""UPDATE ticket_bookings SET supplier_id = %s, airline = %s, pnr = %s, travel_date = %s,
                              cost_price = %s, selling_price = %s, status = %s, updated_at = now() WHERE id = %s RETURNING *""",
-                          (int(g("supplier_id")) if g("supplier_id").isdigit() else None, g("airline") or None,
+                          (int(g("supplier_id")) if g("supplier_id").isdigit() else None, _airline(legs) or b["airline"],
                            g("pnr").upper().replace(" ", "") or None, to_date(legs[0]["date"]), num(g("cost_price")),
                            num(g("selling_price")), status, booking_id)).fetchone()
         _save_legs(conn, booking_id, legs)

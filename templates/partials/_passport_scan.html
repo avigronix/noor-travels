@@ -1,0 +1,70 @@
+{# Passport scan pop-up (FR-1 data entry help). Opened by any [data-pp-scan] button; it fills the fields of the
+   nearest [data-pp-scope] block ("file" = registration / customer form, "pax" = one ticket passenger).
+   The photo is read inside this browser by static/js/passport-scan.js (loaded on first use, OCR library in
+   static/vendor/tesseract): nothing is uploaded or saved, and the reader is closed after each scan so its memory is freed. #}
+{% set fcls = "h-11 w-full min-w-0 px-3 rounded-lg border border-slate-300 bg-white font-normal text-[15px] outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20" %}
+{% macro ppfield(key, label, type="text", cls="") -%}
+<label class="flex flex-col gap-1 min-w-0 text-sm font-medium text-slate-700 {{ cls }}">
+  <span class="flex items-center justify-between gap-2">{{ label }}<span data-pp-flag="{{ key }}" class="text-[11px] font-semibold empty:hidden"></span></span>
+  <input data-pp-key="{{ key }}" type="{{ type }}" autocomplete="off" class="{{ fcls }}{{ ' uppercase' if type == 'text' }}">
+</label>
+{%- endmacro %}
+<dialog id="pp-scan" data-src="{{ asset('js/passport-scan.js') }}" data-lib="{{ asset('vendor/tesseract/tesseract.min.js') }}" aria-labelledby="pp-title"
+        class="m-auto w-full max-w-4xl p-0 rounded-t-2xl sm:rounded-2xl bg-white shadow-2xl backdrop:bg-slate-900/55 max-sm:mb-0 max-sm:max-w-none">
+  <div class="flex flex-col max-h-[92dvh]">
+    <div class="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
+      <div>
+        <h2 id="pp-title" class="font-display text-lg font-semibold text-brand-navy">Scan passport</h2>
+        <p class="text-sm text-slate-500">Add a photo of the passport to fill the details. The photo stays on this device – nothing is uploaded.</p>
+      </div>
+      <button type="button" data-pp-close aria-label="Close" class="shrink-0 grid place-items-center w-11 h-11 -mr-2 -mt-1 rounded-lg text-2xl text-slate-500 hover:bg-slate-100">×</button>
+    </div>
+
+    <div class="overflow-y-auto px-5 py-4 grid grid-cols-1 gap-5 md:grid-cols-[15rem_1fr]">
+      <div class="grid grid-cols-2 gap-3 md:grid-cols-1 content-start">
+        {% for side, title, sub in [("front", "Photo page", "Name, passport no., dates"), ("back", "Address page", "Optional – father, address, PIN, ECR")] %}
+        <div class="flex flex-col gap-1.5 min-w-0">
+          <label data-pp-drop="{{ side }}" class="relative grid place-items-center min-h-32 md:min-h-36 overflow-hidden rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 text-center cursor-pointer hover:border-brand-blue hover:bg-brand-blue/5">
+            <input type="file" accept="image/*" data-pp-file="{{ side }}" class="sr-only">
+            <img data-pp-thumb alt="" hidden class="absolute inset-0 h-full w-full object-contain bg-slate-100">
+            <span data-pp-empty class="flex flex-col items-center gap-1 p-3">
+              <span class="grid place-items-center w-10 h-10 rounded-full bg-brand-blue/10 text-brand-blue">{{ icon('passport', 'icon-sm') }}</span>
+              <span class="text-sm font-semibold text-brand-navy">{{ title }}</span>
+              <span class="text-xs text-slate-500">{{ sub }}</span>
+              <span class="text-xs font-semibold text-brand-blue">Tap to take a photo or choose</span>
+            </span>
+          </label>
+          <p data-pp-status="{{ side }}" class="text-xs text-slate-500 min-h-4" aria-live="polite"></p>
+        </div>
+        {% endfor %}
+        <p class="col-span-2 md:col-span-1 text-xs text-slate-500 leading-relaxed">Lay the passport flat in good light. Keep the whole page in the photo, with the two lines of <span class="font-mono">&lt;&lt;&lt;</span> at the bottom.</p>
+      </div>
+
+      <div class="flex flex-col gap-3 min-w-0">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {{ ppfield("given", "Given name(s)") }}
+          {{ ppfield("surname", "Surname") }}
+          {{ ppfield("passport_no", "Passport number") }}
+          {{ ppfield("dob", "Date of birth", "date") }}
+          {{ ppfield("issue", "Passport issued", "date") }}
+          {{ ppfield("expiry", "Passport expiry", "date") }}
+          {{ ppfield("place", "Place of issue") }}
+          <label class="flex flex-col gap-1 min-w-0 text-sm font-medium text-slate-700">
+            <span class="flex items-center justify-between gap-2">Passport type<span data-pp-flag="ecr" class="text-[11px] font-semibold empty:hidden"></span></span>
+            <select data-pp-key="ecr" class="h-11 w-full px-2 rounded-lg border border-slate-300 bg-white font-normal"><option value="">—</option><option>ECR</option><option>ECNR</option></select>
+          </label>
+          {{ ppfield("father", "Father's name") }}
+          {{ ppfield("pin", "PIN") }}
+          {{ ppfield("address", "Address", cls="sm:col-span-2") }}
+        </div>
+        <p class="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-900">{{ icon('alert', 'icon-sm shrink-0 mt-0.5') }}
+          <span>Check every value against the passport before saving. <strong>✓</strong> = confirmed by the passport's check digits.</span></p>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 px-5 py-3">
+      <button type="button" data-pp-reset class="h-11 px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-slate-50">Reset</button>
+      <button type="button" data-pp-fill disabled class="h-11 px-5 rounded-lg bg-green-600 text-white text-sm font-semibold hover:bg-green-700 disabled:opacity-50">Fill the form</button>
+    </div>
+  </div>
+</dialog>

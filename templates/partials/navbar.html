@@ -30,10 +30,13 @@
    localStorage and applied in <head> before paint (base.html). Labels stay for screen readers (.sb-text). #}
 <aside data-sidebar class="hidden lg:flex fixed inset-y-0 left-0 z-40 flex-col bg-brand-navy text-white" aria-label="Main menu">
   <div class="sb-pad px-5 pt-5 pb-4">
-    <a href="/app" class="sb-logo flex items-center gap-3 rounded-xl bg-white px-3 py-2.5 shadow-sm" aria-label="{{ biz.name }} – dashboard" data-tip="Dashboard">
-      <img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="sb-full h-9 w-auto">
-      <img src="{{ asset('img/favicon.png') }}" alt="" class="sb-mark h-8 w-8">
+    {# Logo for the dark sidebar: transparent, wordmark in white and Urdu in brand orange (static/img/logo-dark-sm.webp),
+       straight on the navy, with the red–blue–orange brand line under it #}
+    <a href="/app" class="sb-logo flex items-center gap-3 rounded-xl py-1 transition hover:opacity-90" aria-label="{{ biz.name }} – dashboard" data-tip="Dashboard">
+      <img src="{{ asset('img/logo-dark-sm.webp') }}" alt="{{ biz.name }}" width="360" height="117" class="sb-full w-full h-auto drop-shadow-[0_2px_8px_rgb(0_0_0/0.35)]">
+      <img src="{{ asset('img/mark-dark.webp') }}" alt="" width="128" height="128" class="sb-mark h-9 w-9 drop-shadow-[0_2px_6px_rgb(0_0_0/0.35)]">
     </a>
+    <span aria-hidden="true" class="sb-full mt-3 block h-[3px] rounded-full bg-gradient-to-r from-brand-red via-brand-blue to-brand-orange opacity-90"></span>
   </div>
   {% if can_write %}
   <div class="sb-pad px-4 pb-3">

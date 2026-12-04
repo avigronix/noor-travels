@@ -36,12 +36,12 @@
   <section class="card p-4">
     <h2 class="font-semibold mb-2">Flight</h2>
     {% for l in legs %}
-    <div class="flex justify-between gap-2 py-2 border-t border-slate-100 text-sm"><span class="font-semibold">{{ l.from_code }} → {{ l.to_code }}{% if l.flight_no %} <span class="font-normal text-slate-500">· {{ l.flight_no }}</span>{% endif %}</span>
+    <div class="flex justify-between gap-2 py-2 border-t border-slate-100 text-sm"><span class="font-semibold" title="{{ airport_label(l.from_code) }} → {{ airport_label(l.to_code) }}">{{ l.from_code }} → {{ l.to_code }}{% if l.flight_no %} <span class="font-normal text-slate-500">· {{ l.flight_no }}{% if airline_from_flight(l.flight_no) %} ({{ airline_from_flight(l.flight_no) }}){% endif %}</span>{% endif %}<span class="block text-xs font-normal text-slate-500">{{ (AIRPORTS.get(l.from_code) or [l.from_code])[0] }} → {{ (AIRPORTS.get(l.to_code) or [l.to_code])[0] }}</span></span>
       <span>{{ l.depart_at | dmy(true) if l.depart_at else '—' }}</span></div>
     {% endfor %}
     <p class="mt-2 text-sm text-slate-500">{{ b.airline or '' }} · booked through {{ b.supplier or 'airline / other' }}</p>
     <h2 class="font-semibold mt-4 mb-2">Passengers</h2>
-    {% for p in pax %}<p class="py-1.5 border-t border-slate-100 text-sm"><a href="/app/customers/{{ p.id }}" class="font-semibold text-brand-navy">{{ p.name }}</a> · <span class="font-mono">{{ p.passport_no or '—' }}</span> · {{ p.mobile }}</p>{% endfor %}
+    {% for p in pax %}<p class="py-1.5 border-t border-slate-100 text-sm"><a href="/app/customers/{{ p.id }}" class="font-semibold text-brand-navy">{{ p.name }}</a> · <span class="font-mono">{{ p.passport_no or '—' }}</span> · {{ p.mobile | phone }}</p>{% endfor %}
   </section>
   <div class="flex flex-col gap-4">
     <section class="card p-4">

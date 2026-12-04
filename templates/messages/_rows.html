@@ -7,7 +7,7 @@
     <div class="flex flex-wrap items-start justify-between gap-2">
       <div><a href="/app/customers/{{ m.customer_id }}" class="font-semibold text-brand-navy hover:underline">{{ m.name }}</a>
         {% if m.serial_no %}· <a href="/app/files/{{ m.file_id }}" class="text-brand-blue">#{{ m.serial_no }}</a>{% elif m.ticket_no %}· <a href="/app/tickets/{{ m.booking_id }}" class="text-brand-blue">T-{{ m.ticket_no }}</a>{% endif %}
-        <span class="block text-xs text-slate-500">{{ m.mobile }} · {{ 'due ' ~ (m.due_at | dmy(true)) if m.status == 'to_send' else (m.status ~ ' ' ~ (m.done_at | dmy(true)) ~ (' by ' ~ m.done_by_name if m.done_by_name else '')) }}</span></div>
+        <span class="block text-xs text-slate-500">{{ m.mobile | phone }} · {{ 'due ' ~ (m.due_at | dmy(true)) if m.status == 'to_send' else (m.status ~ ' ' ~ (m.done_at | dmy(true)) ~ (' by ' ~ m.done_by_name if m.done_by_name else '')) }}</span></div>
       {{ pill(m.title or m.trigger, tones.get(m.trigger, 'blue')) }}
     </div>
     <div class="mt-2 rounded-2xl rounded-tl-sm bg-[#DCF8C6] px-3 py-2 text-sm whitespace-pre-line [overflow-wrap:anywhere]">{{ m.body }}</div>

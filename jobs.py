@@ -27,7 +27,7 @@ def appointment_reminders(conn, now):
     """, (today, today + timedelta(days=1))).fetchall()
     for r in rows:
         values = dict(stage=SERVICES[r["service"]]["label"], date=r["on_date"].strftime("%d %b"),
-                      time=r["at_time"].strftime("%I:%M %p").lstrip("0") if r["at_time"] else "",
+                      time=r["at_time"].strftime("%I:%M %p").lstrip("0") if r["at_time"] else "centre hours",
                       place=", ".join(x for x in (r["centre"], r["city"]) if x), documents=DOCUMENTS.get(r["service"], ""))
         day_before = datetime.combine(r["on_date"] - timedelta(days=1), datetime.min.time(), tzinfo=IST).replace(hour=18)
         morning = datetime.combine(r["on_date"], datetime.min.time(), tzinfo=IST).replace(hour=7)
