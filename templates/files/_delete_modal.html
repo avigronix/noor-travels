@@ -1,0 +1,40 @@
+{# Delete a file for good – owner only (routes/files.py delete_file). Confirm / Cancel pop-up in #modal. #}
+{% extends "partials/_modal.html" %}
+{% block modal_title %}Delete file #{{ f.serial_no }}?{% endblock %}
+{% block modal_sub %}{{ f.name }}{% if f.passport_no %} · {{ f.passport_no }}{% endif %}{% endblock %}
+{% block modal_body %}
+{% set has_money = sm.payments_in or sm.payments_out or sm.refunds or sm.tickets %}
+<div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+  <p class="font-semibold">This cannot be undone.</p>
+  <p class="mt-1">The file and its stages are deleted and #{{ f.serial_no }} can be used again. The customer profile stays.
+    A full copy of what is deleted is kept in the activity log.</p>
+  {% if has_money or sm.done_stages or sm.courier or sm.visa %}
+  <p class="mt-2 font-semibold">Also deleted with it:</p>
+  <ul class="mt-1 list-disc pl-5">
+    {% if sm.payments_in %}<li>{{ sm.payments_in }} payment{{ 's' if sm.payments_in > 1 }} received – {{ sm.sum_in | inr }} (with their receipts)</li>{% endif %}
+    {% if sm.payments_out %}<li>{{ sm.payments_out }} payment{{ 's' if sm.payments_out > 1 }} paid out – {{ sm.sum_out | inr }}</li>{% endif %}
+    {% if sm.refunds %}<li>{{ sm.refunds }} refund record{{ 's' if sm.refunds > 1 }}</li>{% endif %}
+    {% for t in sm.tickets %}<li>Ticket T-{{ t.ticket_no }}{% if t.pnr %} · PNR {{ t.pnr }}{% endif %} ({{ t.status }})</li>{% endfor %}
+    {% if sm.done_stages %}<li>{{ sm.done_stages }} finished stage{{ 's' if sm.done_stages > 1 }}</li>{% endif %}
+    {% if sm.courier %}<li>{{ sm.courier }} courier entr{{ 'ies' if sm.courier > 1 else 'y' }}</li>{% endif %}
+    {% if sm.visa %}<li>Visa {{ sm.visa.visa_no }} becomes free for another file</li>{% endif %}
+  </ul>
+  {% endif %}
+</div>
+<form hx-post="/app/files/{{ f.id }}/delete" hx-target="#modal" class="mt-4 flex flex-col gap-3">
+  <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Reason (stays in the log)
+    <input name="reason" value="{{ reason or '' }}" required minlength="3" maxlength="300" autofocus placeholder="e.g. Made twice by mistake"
+           class="h-11 w-full px-3 rounded-lg border bg-white font-normal {{ 'border-red-400' if error and not reason else 'border-slate-300' }}">
+  </label>
+  {% if has_money %}
+  <label class="flex items-start gap-3 min-h-11 text-sm text-slate-800">
+    <input type="checkbox" name="understood" value="1" required class="mt-0.5 w-5 h-5 accent-red-600">
+    I understand the payments{{ ' and tickets' if sm.tickets }} of this file are deleted too.</label>
+  {% endif %}
+  {% if error %}<p role="alert" class="text-sm font-medium text-red-700">{{ error }}</p>{% endif %}
+  <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+    <button type="button" data-close-modal class="h-11 px-5 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Cancel</button>
+    <button type="submit" class="h-11 px-5 rounded-lg bg-red-600 text-white text-sm font-semibold hover:bg-red-700">Delete file #{{ f.serial_no }}</button>
+  </div>
+</form>
+{% endblock %}

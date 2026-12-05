@@ -9,7 +9,7 @@ import re
 from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
-from fastapi.responses import RedirectResponse, StreamingResponse
+from fastapi.responses import RedirectResponse, Response, StreamingResponse
 from psycopg.types.json import Jsonb
 
 from common.auth import require_role, require_user
@@ -529,6 +529,10 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
             new_no = take_file_serial(conn, wanted)
             audit(user["id"], "update", "file", file_id, {"serial_no": [f["serial_no"], new_no]}, conn=conn)
             update("files", file_id, {"serial_no": new_no}, conn=conn)
+            # messages not sent yet carry the new number too ("file No. 4489" → "file No. 4490");
+            # a sent one stays as the customer received it (history)
+            conn.execute(r"""UPDATE messages SET body = regexp_replace(body, '(file No\. |on file )' || %s || '\M', '\1' || %s, 'g')
+                             WHERE file_id = %s AND status <> 'sent'""", (str(f["serial_no"]), str(new_no), file_id))
         f = update("files", file_id, {
             "visa_type": v["visa_type"], "country": v["country"] or f["country"],
             "service_charge": num(v["service_charge"]), "service_charge_parts": Jsonb(v["sc_parts"]),
@@ -611,7 +615,6 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
     return {
         "f": f, "c": c, "services": services, "courier": courier, "messages": messages, "log": log,
         "tickets": tickets, "t": totals, "pays": pays, "toast_msg": toast_msg, "toast": toast, "SERVICES": SERVICES,
-        "delete_blockers": delete_blockers(file_id) if user["role"] == "owner" else [],
         "ticket_blocked": ticket_block(file_id),
         "couriers": fetch_all("SELECT id, name FROM parties WHERE kind = 'courier' AND is_active ORDER BY name LIMIT 30"),
         "done_count": sum(1 for s in services if s["status"] == "done") + 1 + (1 if f["visa_id"] else 0)
@@ -924,47 +927,94 @@ def undo_departed(file_id: int, request: Request, user=Depends(require_role("own
     return _stages_response(request, file_id, user, toast="Departed undone – the file is active again")
 
 
-def delete_blockers(file_id):
-    """Why a file may not be deleted. Only a file made by mistake (wrong / double entry) can go: once money has
-    moved or real work is done its history must stay, and the owner uses Cancel instead (SRS 7)."""
-    checks = [
-        ("SELECT 1 FROM payments WHERE file_id = %s LIMIT 1", "A payment is recorded"),
-        ("SELECT 1 FROM refunds WHERE file_id = %s LIMIT 1", "A refund is recorded"),
-        ("SELECT 1 FROM file_services WHERE file_id = %s AND status = 'done' LIMIT 1", "A stage is already done"),
-        ("SELECT 1 FROM ticket_bookings WHERE file_id = %s LIMIT 1", "A ticket is booked on this file"),
-        ("SELECT 1 FROM visa_assignments WHERE file_id = %s LIMIT 1", "A visa was attached to this file"),
-        ("SELECT 1 FROM courier_movements WHERE file_id = %s LIMIT 1", "The passport has courier entries"),
-    ]
-    return [why for sql, why in checks if fetch_one(sql, (file_id,))]
+def delete_summary(file_id):
+    """What deleting a file takes with it – shown in the Confirm pop-up and kept in the audit log."""
+    bids = [r["id"] for r in fetch_all("SELECT id FROM ticket_bookings WHERE file_id = %s LIMIT 50", (file_id,))]
+    money = fetch_one("""SELECT count(*) FILTER (WHERE direction = 'in') AS n_in, coalesce(sum(amount) FILTER (WHERE direction = 'in'), 0) AS sum_in,
+                                count(*) FILTER (WHERE direction = 'out') AS n_out, coalesce(sum(amount) FILTER (WHERE direction = 'out'), 0) AS sum_out
+                         FROM payments WHERE file_id = %s OR booking_id = ANY(%s)""", (file_id, bids))
+    return {
+        "booking_ids": bids,
+        "payments_in": money["n_in"], "sum_in": money["sum_in"], "payments_out": money["n_out"], "sum_out": money["sum_out"],
+        "refunds": fetch_one("SELECT count(*) AS n FROM refunds WHERE file_id = %s OR booking_id = ANY(%s)", (file_id, bids))["n"],
+        "tickets": fetch_all("SELECT ticket_no, pnr, status FROM ticket_bookings WHERE id = ANY(%s) LIMIT 50", (bids,)),
+        "done_stages": fetch_one("SELECT count(*) AS n FROM file_services WHERE file_id = %s AND status = 'done'", (file_id,))["n"],
+        "courier": fetch_one("SELECT count(*) AS n FROM courier_movements WHERE file_id = %s", (file_id,))["n"],
+        "visa": fetch_one("SELECT v.visa_no FROM files f JOIN visas v ON v.id = f.visa_id WHERE f.id = %s", (file_id,)),
+    }
 
 
-@router.post("/{file_id}/delete")
-def delete_file(file_id: int, request: Request, reason: str = Form(..., min_length=3, max_length=300),
-                user=Depends(require_role("owner"))):
-    """Delete a file made by mistake, so its number can be used again. The audit log keeps who, when, why and
-    what the file held. Messages are history and stay: unsent ones are skipped and lose the link to the file."""
+def _delete_file_row(file_id):
     f = fetch_one("""SELECT f.id, f.serial_no, f.visa_type, f.country, f.package_total, f.created_at, c.name, c.passport_no
                      FROM files f JOIN customers c ON c.id = f.customer_id WHERE f.id = %s""", (file_id,))
     if not f:
         raise HTTPException(404)
-    if delete_blockers(file_id):
-        raise HTTPException(409, "This file has payments or finished work – cancel it instead.")
-    services = [r["service"] for r in fetch_all("SELECT service FROM file_services WHERE file_id = %s LIMIT 30", (file_id,))]
+    return f
+
+
+@router.get("/{file_id}/delete")
+def delete_file_popup(file_id: int, request: Request, user=Depends(require_role("owner"))):
+    """The Confirm / Cancel pop-up before a file is deleted."""
+    return render(request, "files/_delete_modal.html", {"f": _delete_file_row(file_id), "sm": delete_summary(file_id)})
+
+
+@router.post("/{file_id}/delete")
+def delete_file(file_id: int, request: Request, reason: str = Form("", max_length=300), understood: str = Form(""),
+                user=Depends(require_role("owner"))):
+    """Owner deletes a file for good after the Confirm pop-up – with its stages, charges, payments, refunds, tickets
+    and courier entries (owner's decision, Dec 2026). Before anything goes, a full copy of every row is written to
+    the audit log, so the money history can still be read. Messages stay (unsent ones skipped) without the link;
+    an attached visa becomes free again. A file whose number was the newest gives that number back."""
+    f = _delete_file_row(file_id)
+    sm = delete_summary(file_id)
+    has_money = sm["payments_in"] or sm["payments_out"] or sm["refunds"] or sm["tickets"]
+    error = None
+    if len(reason.strip()) < 3:
+        error = "Write why the file is deleted (at least 3 letters)."
+    elif has_money and not understood:
+        error = "Tick the box to confirm that the payments / tickets are deleted too."
+    if error:
+        if not request.headers.get("HX-Request"):
+            raise HTTPException(422, error)
+        return render(request, "files/_delete_modal.html", {"f": f, "sm": sm, "reason": reason, "error": error})
+    bids = sm["booking_ids"]
     with transaction() as conn:
+        rows = lambda sql: [dict(r) for r in conn.execute(sql, (file_id, bids)).fetchall()]  # noqa: E731
+        copy = {
+            "file": dict(conn.execute("SELECT * FROM files WHERE id = %s", (file_id,)).fetchone()),
+            "services": [dict(r) for r in conn.execute("SELECT service, status, data, cost FROM file_services WHERE file_id = %s", (file_id,)).fetchall()],
+            "charges": rows("SELECT kind, label, amount, gst_rate, booking_id FROM charges WHERE file_id = %s OR booking_id = ANY(%s)"),
+            "payments": rows("SELECT id, receipt_no, paid_on, direction, kind, amount, mode, ref_no, note, booking_id, reverses_id"
+                             " FROM payments WHERE file_id = %s OR booking_id = ANY(%s) ORDER BY id"),
+            "refunds": rows("SELECT amount, reason, stage_reached, payment_id, created_at FROM refunds WHERE file_id = %s OR booking_id = ANY(%s)"),
+            "tickets": [dict(r) for r in conn.execute("SELECT ticket_no, pnr, airline, travel_date, status, selling_price, cost_price"
+                                                       " FROM ticket_bookings WHERE id = ANY(%s)", (bids,)).fetchall()],
+            "courier": [dict(r) for r in conn.execute("SELECT * FROM courier_movements WHERE file_id = %s", (file_id,)).fetchall()],
+        }
+        audit(user["id"], "delete", "file", file_id, {
+            "reason": reason.strip(), "serial_no": f["serial_no"], "customer": f["name"], "passport_no": f["passport_no"],
+            "deleted": json.loads(json.dumps(copy, default=str))}, conn=conn)
+        # messages are history: unsent ones are skipped, all lose the link to the deleted file / tickets
         conn.execute("UPDATE messages SET status = 'skipped', done_by = %s, done_at = now()"
-                     " WHERE file_id = %s AND status = 'to_send'", (user["id"], file_id))
+                     " WHERE (file_id = %s OR booking_id = ANY(%s)) AND status = 'to_send'", (user["id"], file_id, bids))
         conn.execute("UPDATE messages SET file_id = NULL WHERE file_id = %s", (file_id,))
-        conn.execute("DELETE FROM charges WHERE file_id = %s", (file_id,))
-        conn.execute("DELETE FROM file_services WHERE file_id = %s", (file_id,))   # stage attempts go with them
+        conn.execute("UPDATE messages SET booking_id = NULL WHERE booking_id = ANY(%s)", (bids,))
+        conn.execute("DELETE FROM refunds WHERE file_id = %s OR booking_id = ANY(%s)", (file_id, bids))
+        conn.execute("DELETE FROM payments WHERE (file_id = %s OR booking_id = ANY(%s)) AND reverses_id IS NOT NULL", (file_id, bids))
+        conn.execute("DELETE FROM payments WHERE file_id = %s OR booking_id = ANY(%s)", (file_id, bids))
+        conn.execute("DELETE FROM charges WHERE file_id = %s OR booking_id = ANY(%s)", (file_id, bids))
+        conn.execute("DELETE FROM courier_movements WHERE file_id = %s OR booking_id = ANY(%s)", (file_id, bids))
+        conn.execute("DELETE FROM ticket_bookings WHERE id = ANY(%s)", (bids,))       # legs and passengers go with them
+        conn.execute("DELETE FROM visa_assignments WHERE file_id = %s", (file_id,))   # the visa is free again
+        conn.execute("DELETE FROM file_services WHERE file_id = %s", (file_id,))      # stage attempts go with them
         conn.execute("DELETE FROM files WHERE id = %s", (file_id,))
         # the newest automatic number was deleted: hand it out again to the next new file
         conn.execute("UPDATE settings SET value = %s WHERE key = 'next_file_serial' AND value = %s",
                      (str(f["serial_no"]), str(f["serial_no"] + 1)))
-        audit(user["id"], "delete", "file", file_id, {
-            "reason": reason.strip(), "serial_no": f["serial_no"], "customer": f["name"], "passport_no": f["passport_no"],
-            "visa_type": f["visa_type"], "country": f["country"], "package_total": str(f["package_total"]),
-            "created_at": f["created_at"].isoformat(), "services": services}, conn=conn)
-    return RedirectResponse(f"/app/files?deleted={f['serial_no']}", status_code=303)
+    url = f"/app/files?deleted={f['serial_no']}"
+    if request.headers.get("HX-Request"):              # from the pop-up: go to the file list
+        return Response(status_code=204, headers={"HX-Redirect": url})
+    return RedirectResponse(url, status_code=303)
 
 
 @router.post("/{file_id}/cancel")

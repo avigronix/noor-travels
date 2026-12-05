@@ -63,6 +63,8 @@ If an area grows real business logic shared by 2+ routes (e.g. money totals, mes
 4. Every create / edit / payment / stage change writes `audit(...)` (SRS 7).
 5. Payments, stage attempts, messages and audit rows are **never updated or deleted** – add a new row
    (reversal / new attempt). History is the product.
+   Only exception: the owner's "Delete file" (routes/files.py `delete_file`) removes a file with its payments,
+   refunds and tickets after a Confirm pop-up – a full copy of every deleted row goes into the audit log first.
 6. **HTMX pattern:** `<body hx-boost="true">` already gives no-reload navigation. For in-page updates use
    `hx-get/hx-post` + `hx-target`, and in the route `render(request, "x/page.html", ctx, partial="x/_rows.html")`.
    Forms that save return the updated fragment (or `HX-Redirect` header). Filters/search: `hx-push-url="true"`.
