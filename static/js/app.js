@@ -111,6 +111,9 @@ function refreshSections(form) {
   $$("[data-svc]", form).forEach((b) => { if (b.checked) on.add(b.dataset.svc); });
   if (all) ["stamping", "contract", "emigration"].forEach((k) => on.add(k));
   if (ecr !== "ECR") on.delete("emigration");
+  // same rule as common/stages.py auto_services: stamping follows VFS, ECR needs emigration before the ticket
+  if (type === "work" && on.has("vfs")) on.add("stamping");
+  if (type === "work" && ecr === "ECR" && (on.has("stamping") || on.has("ticket"))) on.add("emigration");
   if (type === "umrah" || type === "family") on.add(type);
   $$("input[name=locked_svc]", form).forEach((i) => on.add(i.value));
   $$("[data-section]", form).forEach((s) => { s.hidden = !on.has(s.dataset.section); });
@@ -443,7 +446,8 @@ document.addEventListener("change", async (e) => {
   const form = input.form;
   const buttons = form ? $$('button[type="submit"]', form) : [];
   const original = input.files[0];
-  if (note) { note.className = note.className.replace("text-red-700", "text-slate-500"); note.textContent = "Preparing photo…"; }
+  const isPdf = original.type === "application/pdf" || /\.pdf$/i.test(original.name);
+  if (note) { note.className = note.className.replace("text-red-700", "text-slate-500"); note.textContent = isPdf ? "Checking PDF…" : "Preparing photo…"; }
   buttons.forEach((b) => (b.disabled = true));
 
   const file = await shrinkPhoto(original, parseInt(input.dataset.maxSide || "1600", 10));
@@ -455,6 +459,9 @@ document.addEventListener("change", async (e) => {
   if (saved) saved.value = "";              // a new photo replaces the one kept from the last try
 
   const img = $("[data-photo-preview]", box);
+  const pdfTile = $("[data-pdf-preview]", box);         // visa form only: a PDF shows a "PDF" tile instead
+  if (pdfTile) pdfTile.hidden = !isPdf;
+  if (img && isPdf) img.hidden = true;
   if (img && sent.type.startsWith("image/")) {
     if (img.dataset.blob) URL.revokeObjectURL(img.dataset.blob);
     img.dataset.blob = URL.createObjectURL(sent);
@@ -464,11 +471,11 @@ document.addEventListener("change", async (e) => {
     if (ph) ph.hidden = true;
   }
   const label = $("[data-photo-label]", box);
-  if (label) label.textContent = "Change photo";
+  if (label) label.textContent = isPdf ? "Change" : "Change photo";
   if (note) {
     if (sent.size > PHOTO_LIMIT) {
       note.className = note.className.replace("text-slate-500", "text-red-700");
-      note.textContent = "This photo is " + kb(sent.size) + " – please choose a smaller one (max 5 MB).";
+      note.textContent = "This " + (isPdf ? "PDF" : "photo") + " is " + kb(sent.size) + " – please choose a smaller one (max 5 MB).";
     } else {
       note.textContent = (file !== original ? "Made smaller: " + kb(original.size) + " → " + kb(sent.size) : kb(sent.size)) + " · ready, press Save";
     }

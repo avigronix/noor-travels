@@ -67,8 +67,10 @@ SERVICES = {
         "label": "Visa stamping", "note": "Through the agency in Delhi or Mumbai · passport goes by courier", "color": "bg-brand-navy",
         "fields": [("agency", "Agency", AGENCIES, ""), ("sent", "Documents sent on", "date", ""),
                    ("courier", "Courier & tracking no.", "text", ""), ("done", "Visa done date", "date", ""),
+                   ("visa_no", "Stamped visa no.", "text", "Visa no. stamped in the passport"),
                    ("cost", "Charge (₹)", "number", "")],
-        "required": ["agency", "done"],
+        # the stamped visa number is the proof that the whole visa work is finished
+        "required": ["agency", "done", "visa_no"],
         "needs": ["medical", "skill_test", "mofa", "vfs"],
     },
     "contract": {
@@ -112,6 +114,27 @@ DOCUMENTS = {
     "umrah": "passport, white-background photos, vaccination card",
     "family": "passport, 2 white-background photos, MOFA slip, sponsor Iqama copy",
 }
+
+
+def auto_services(visa_type, ecr, ticked):
+    """Work visa: Visa stamping always follows VFS, and an ECR passport needs Emigration before the ticket."""
+    out = list(ticked)
+    if visa_type == "work":
+        if "vfs" in out and "stamping" not in out:
+            out.append("stamping")
+        if ecr == "ECR" and ("stamping" in out or "ticket" in out) and "emigration" not in out:
+            out.append("emigration")
+    return out
+
+
+def ticket_block(file_id):
+    """ECR passport on a work visa: no ticket until Emigration is done. Returns the reason, or None."""
+    r = fetch_one("""SELECT f.visa_type, c.ecr,
+                            (SELECT s.status FROM file_services s WHERE s.file_id = f.id AND s.service = 'emigration' LIMIT 1) AS emig
+                     FROM files f JOIN customers c ON c.id = f.customer_id WHERE f.id = %s""", (file_id,))
+    if r and r["visa_type"] == "work" and r["ecr"] == "ECR" and r["emig"] != "done":
+        return "ECR passport – the ticket can be booked only after Emigration is done."
+    return None
 
 
 def stage_label(key):

@@ -201,7 +201,7 @@ def _receipt_ctx(payment_id):
     return {"p": p, "lines": lines, "words": rupees_in_words(amount), "totals": totals,
             "gstin": setting("gstin") or BUSINESS["gstin"], "ra": setting("ra_licence_no") or BUSINESS["ra_licence"],
             "sac": setting("sac_code"), "banks": fetch_all("SELECT * FROM bank_accounts WHERE NOT is_cash AND is_active LIMIT 5"),
-            "public_url": public_receipt_url(p["id"])}
+            "public_url": public_receipt_url(p["id"]), "gst": gst}
 
 
 @router.get("/{payment_id}/receipt")
@@ -253,12 +253,14 @@ def _refund_calc(file_id):
     done = [r["service"] for r in fetch_all("SELECT service FROM file_services WHERE file_id = %s AND status = 'done' LIMIT 20", (file_id,))]
     reached = max(done, key=ORDER.index) if done else "registration"
     pct = float(shares.get(reached, shares.get("registration", 0)))
-    gst = float(setting("gst_rate", "18") or 0)
+    # GST as charged on this file (old files 18 %, files from Dec 2026 without GST)
+    row = fetch_one("SELECT gst_rate FROM charges WHERE file_id = %s AND kind = 'service_charge' LIMIT 1", (file_id,))
+    gst = float(row["gst_rate"]) if row else float(setting("gst_rate", "0") or 0)
     earned = round(float(f["service_charge"] or 0) * pct / 100 * (1 + gst / 100), 2)
     received = float(t["received"] - t["refunded"])
     costs = float(t["expenses"])
     return {"f": f, "t": t, "reached": "Registration" if reached == "registration" else SERVICES[reached]["label"] + " done",
-            "pct": pct, "earned": earned, "received": received, "costs": costs,
+            "pct": pct, "earned": earned, "gst": gst, "received": received, "costs": costs,
             "proposed": max(round(received - costs - earned, 2), 0),
             "done_refunds": fetch_all("SELECT r.*, u.name AS by_name FROM refunds r LEFT JOIN users u ON u.id = r.approved_by"
                                       " WHERE r.file_id = %s ORDER BY r.created_at DESC LIMIT 10", (file_id,))}

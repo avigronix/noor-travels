@@ -1,8 +1,10 @@
 {# Money summary (FR-14.5). Margin is owner-only (CLAUDE rule 10). #}
 <section id="money" {% if oob %}hx-swap-oob="true"{% endif %} aria-label="Money summary"
          class="grid gap-3 grid-cols-2 {{ 'lg:grid-cols-6' if user.role == 'owner' else 'lg:grid-cols-4' }}">
-  {% set boxes = [("Package", f.package_total, ""), ("Extra (retest)", t.retest, ""), ("Received", t.received, "text-green-700"),
-                  ("Balance due", t.balance, "text-brand-red" if t.balance > 0 else "text-green-700")] %}
+  {# more received than charged (e.g. a ticket paid and then cancelled): show it as money to give back, not as "−₹" #}
+  {% set bal = ("Balance due", t.balance, "text-brand-red" if t.balance > 0 else "text-green-700") if t.balance >= 0
+               else ("Extra received – to refund", -t.balance, "text-amber-700") %}
+  {% set boxes = [("Package", f.package_total, ""), ("Extra (retest)", t.retest, ""), ("Received", t.received, "text-green-700"), bal] %}
   {% if user.role == 'owner' %}{% set boxes = boxes + [("Expenses paid", t.expenses, ""), ("Margin", t.margin, "text-brand-navy")] %}{% endif %}
   {% for label, value, cls in boxes %}
   <div class="card card-sm p-3 sm:p-4">

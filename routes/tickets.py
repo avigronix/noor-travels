@@ -15,7 +15,7 @@ from common.messages import IST, queue_message
 from common.money import BOOKING_BALANCE_SQL, booking_totals, next_receipt_no
 from common.phones import join_mobile
 from common.airports import airline_from_flight, airport_code, clean_flight
-from common.stages import STATES, next_serial, refresh_file_stage, setting, to_date, to_time
+from common.stages import STATES, next_serial, refresh_file_stage, setting, ticket_block, to_date, to_time
 from common.web import form_data, num, pager, render
 
 router = APIRouter(prefix="/app/tickets", tags=["tickets"])
@@ -94,13 +94,14 @@ def _form_ctx(mode, values=None, errors=None, booking=None, pax=None, legs=None)
 @router.get("/new")
 def new_ticket(request: Request, customer_id: int | None = None, file_id: int | None = None,
                enquiry_id: int | None = None, user=Depends(WRITE)):
-    pax, values = [{}], {"enquiry_id": enquiry_id or ""}
+    pax, values, blocked = [{}], {"enquiry_id": enquiry_id or ""}, None
     if file_id:
         f = fetch_one("SELECT f.id, f.serial_no, f.customer_id, s.data FROM files f LEFT JOIN file_services s"
                       " ON s.file_id = f.id AND s.service = 'ticket' WHERE f.id = %s", (file_id,))
         if f:
             customer_id = f["customer_id"]
             values.update(file_id=f["id"], file_serial=f["serial_no"])
+            blocked = ticket_block(f["id"])
             d = f["data"] or {}
             values.update(airline=d.get("airline", ""), pnr=d.get("pnr", ""), cost_price=d.get("cost", ""),
                           selling_price=d.get("sell", ""))
@@ -117,7 +118,8 @@ def new_ticket(request: Request, customer_id: int | None = None, file_id: int | 
         e = fetch_one("SELECT name, mobile FROM enquiries WHERE id = %s", (enquiry_id,))
         if e:
             pax = [{"name": e["name"], "mobile": e["mobile"]}]
-    return render(request, "tickets/form.html", _form_ctx("new", values, pax=pax, legs=legs))
+    errors = {"file_id": blocked} if blocked else None      # ECR passport: shown before anything is typed
+    return render(request, "tickets/form.html", _form_ctx("new", values, errors, pax=pax, legs=legs))
 
 
 @router.get("/row")
@@ -223,10 +225,15 @@ def _link_file(conn, file_id, booking, legs):
     conn.execute("""DELETE FROM charges WHERE file_id = %s AND kind = 'cost'
                     AND file_service_id IN (SELECT id FROM file_services WHERE file_id = %s AND service = 'ticket')""",
                  (file_id, file_id))
-    conn.execute("""UPDATE file_services SET status = 'done', done_on = current_date, updated_at = now(),
-                    data = data || jsonb_build_object('pnr', %s::text, 'date', %s::text, 'airline', %s::text)
-                    WHERE file_id = %s AND service = 'ticket'""",
-                 (booking["pnr"] or "", str(booking["travel_date"] or ""), booking["airline"] or "", file_id))
+    if booking["status"] != "cancelled":
+        conn.execute("""UPDATE file_services SET status = 'done', done_on = current_date, updated_at = now(),
+                        data = data || jsonb_build_object('pnr', %s::text, 'date', %s::text, 'airline', %s::text)
+                        WHERE file_id = %s AND service = 'ticket'""",
+                     (booking["pnr"] or "", str(booking["travel_date"] or ""), booking["airline"] or "", file_id))
+    elif not conn.execute("SELECT 1 FROM ticket_bookings WHERE file_id = %s AND status <> 'cancelled' LIMIT 1", (file_id,)).fetchone():
+        # the file's only ticket was cancelled: its Ticket stage is open again (a new ticket has to be booked)
+        conn.execute("""UPDATE file_services SET status = 'pending', done_on = NULL, updated_at = now()
+                        WHERE file_id = %s AND service = 'ticket' AND status = 'done'""", (file_id,))
     total = conn.execute("SELECT coalesce(sum(amount * (1 + gst_rate / 100)), 0) AS t FROM charges WHERE file_id = %s"
                          " AND kind IN ('service_charge', 'cost', 'ticket')", (file_id,)).fetchone()["t"]
     conn.execute("UPDATE files SET package_total = %s WHERE id = %s", (total, file_id))
@@ -251,9 +258,11 @@ def _queue_ticket_messages(conn, b, legs, v, first=True):
 @router.post("")
 def create_ticket(request: Request, form=Depends(form_data), user=Depends(WRITE)):
     v, pax, legs, errors = _parse(form)
+    file_id = int(v["file_id"]) if v["file_id"].isdigit() else None
+    if file_id and ticket_block(file_id):          # ECR passport: emigration first
+        errors["file_id"] = ticket_block(file_id)
     if errors:
         return render(request, "tickets/form.html", _form_ctx("new", v, errors, pax=pax or [{}], legs=legs or [{}]))
-    file_id = int(v["file_id"]) if v["file_id"].isdigit() else None
     with transaction() as conn:
         ids = [_pax_customer(conn, p, user) for p in pax]
         no = next_serial(conn, "next_ticket_no")

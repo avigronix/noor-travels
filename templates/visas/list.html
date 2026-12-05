@@ -30,11 +30,14 @@
       {{ select("file_id", "Attach to file", ff, v.file_id or attach, blank="Keep free for now", cls="sm:col-span-2") }}
       <label data-photo-field class="sm:col-span-2 flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 px-4 py-3 cursor-pointer">
         {% set kept = v.photo_saved if v else '' %}
-        <img data-photo-preview src="{{ '/app/uploads/' ~ kept if kept else '' }}" alt="Visa photo" class="shrink-0 w-16 h-16 rounded-lg object-cover border border-slate-200" {{ '' if kept else 'hidden' }}>
-        <span class="min-w-0 flex-1 text-sm"><strong class="block">Visa photo</strong><span class="text-slate-500">One photo of the visa – camera or gallery. Big phone photos are made smaller before upload.</span>
-          <span data-photo-note class="block text-xs {{ 'text-red-700' if e.photo else 'text-slate-500' }}">{% if e.photo %}{{ e.photo }}{% elif kept %}Photo kept from your last try.{% endif %}</span></span>
-        <span class="shrink-0 h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold"><span data-photo-label>{{ 'Change' if kept else 'Add photo' }}</span></span>
-        <input type="file" name="photo" accept="image/*" capture="environment" data-max-side="2200" class="sr-only">
+        {% set kept_pdf = kept and kept.endswith('.pdf') %}
+        <img data-photo-preview src="{{ '/app/uploads/' ~ kept if kept and not kept_pdf else '' }}" alt="Visa photo" class="shrink-0 w-16 h-16 rounded-lg object-cover border border-slate-200" {{ '' if kept and not kept_pdf else 'hidden' }}>
+        <span data-pdf-preview class="shrink-0 grid place-items-center w-16 h-16 rounded-lg border border-red-200 bg-red-50 text-sm font-bold text-red-700" {{ '' if kept_pdf else 'hidden' }}>PDF</span>
+        <span class="min-w-0 flex-1 text-sm"><strong class="block">Visa photo or PDF</strong><span class="text-slate-500">Photo (camera or gallery) or PDF, up to 5 MB.</span>
+          <span data-photo-note class="block text-xs {{ 'text-red-700' if e.photo else 'text-slate-500' }}">{% if e.photo %}{{ e.photo }}{% elif kept %}{{ 'PDF' if kept_pdf else 'Photo' }} kept from your last try.{% endif %}</span></span>
+        <span class="shrink-0 h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold"><span data-photo-label>{{ 'Change' if kept else 'Add photo / PDF' }}</span></span>
+        {# no capture attribute: phones then offer camera, gallery and files (for the PDF) #}
+        <input type="file" name="photo" accept="image/*,application/pdf,.pdf" data-max-side="2200" class="sr-only">
         <input type="hidden" name="photo_saved" value="{{ kept or '' }}">
       </label>
       <div class="sm:col-span-2 flex justify-end">{{ btn("Save visa", "navy") }}</div>

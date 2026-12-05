@@ -43,11 +43,11 @@
       <dt class="text-slate-500">To collect</dt><dd class="text-right font-semibold">{{ money.to_collect | inr }}</dd>
       <dt class="text-slate-500">Received</dt><dd class="text-right font-semibold">{{ money.received | inr }}</dd>
       {% if money.refunded %}<dt class="text-slate-500">Refunded</dt><dd class="text-right font-semibold">{{ money.refunded | inr }}</dd>{% endif %}
-      <dt class="text-slate-500">Balance</dt><dd class="text-right font-semibold {{ 'text-brand-red' if money.balance > 0 else 'text-green-700' }}">{{ money.balance | inr }}</dd>
+      <dt class="text-slate-500">Balance</dt><dd class="text-right font-semibold {{ 'text-brand-red' if money.balance > 0 else 'text-green-700' }}">{{ money.balance | due }}</dd>
     </dl>
     {% if photos %}
     <div class="mt-4 pt-4 border-t border-slate-100 flex flex-wrap gap-2">
-      {% for ph in photos %}<a href="/app/uploads/{{ ph.path }}" target="_blank" rel="noopener" hx-boost="false" class="block"><img src="/app/uploads/{{ ph.path }}" alt="{{ ph.kind }} photo" class="h-20 w-20 object-cover rounded-lg border border-slate-200"><span class="text-xs text-slate-500">{{ ph.kind | title }}</span></a>{% endfor %}
+      {% for ph in photos %}<a href="/app/uploads/{{ ph.path }}" target="_blank" rel="noopener" hx-boost="false" class="block">{% if ph.path.endswith('.pdf') %}<span class="grid place-items-center h-20 w-20 rounded-lg border border-red-200 bg-red-50 text-sm font-bold text-red-700">PDF</span>{% else %}<img src="/app/uploads/{{ ph.path }}" alt="{{ ph.kind }} photo" class="h-20 w-20 object-cover rounded-lg border border-slate-200">{% endif %}<span class="text-xs text-slate-500">{{ ph.kind | title }}</span></a>{% endfor %}
     </div>
     {% endif %}
   </section>

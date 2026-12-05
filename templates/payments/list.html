@@ -19,7 +19,7 @@
 <section class="grid gap-3 grid-cols-2 {{ 'lg:grid-cols-5' if user.role == 'owner' else 'lg:grid-cols-4' }} mb-4">
   {% set boxes = [("To collect (incl. retest)", money.to_collect), ("Received", money.received), ("Balance", money.balance), ("Paid out so far", money.expenses)] %}
   {% if user.role == 'owner' %}{% set boxes = boxes + [("Margin so far (owner)", money.margin)] %}{% endif %}
-  {% for label, val in boxes %}<div class="card card-sm p-3"><p class="text-xs text-slate-500">{{ label }}</p><p class="font-display text-xl font-semibold">{{ val | inr }}</p></div>{% endfor %}
+  {% for label, val in boxes %}<div class="card card-sm p-3"><p class="text-xs text-slate-500">{{ label }}</p><p class="font-display text-xl font-semibold">{{ (val | due) if label == 'Balance' else (val | inr) }}</p></div>{% endfor %}
 </section>
 {% endif %}
 

@@ -25,7 +25,7 @@
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
     {{ input("amount", "Amount (₹)", v.amount, e.amount, required=true, attrs='inputmode="numeric"') }}
     {{ input("paid_on", "Date", v.paid_on or today, type="date", required=true) }}
-    <div data-for="in">{{ select("against", "Against", [("service_charge","Service charge (GST applies)"),("costs","Costs – medical, test, stamping, ticket"),("retest","Retest charge")], v.against) }}</div>
+    <div data-for="in">{{ select("against", "Against", [("service_charge","Service charge"),("costs","Costs – medical, test, stamping, ticket"),("retest","Retest charge")], v.against) }}</div>
     {{ select("mode", "Mode", modes, v.mode or 'upi', e.mode, required=true) }}
     {{ input("ref_no", "Reference no.", v.ref_no, placeholder="UTR / cheque no.") }}
     <div data-for="in">{% set bk = [] %}{% for b in banks %}{% set _ = bk.append((b.id, b.name)) %}{% endfor %}
@@ -49,7 +49,7 @@
   <dl class="grid grid-cols-2 gap-2 text-sm">
     <dt class="text-slate-500">To collect</dt><dd class="text-right font-semibold">{{ target.totals.to_collect | inr }}</dd>
     <dt class="text-slate-500">Received</dt><dd class="text-right font-semibold">{{ target.totals.received | inr }}</dd>
-    <dt class="text-slate-500">Balance</dt><dd class="text-right font-semibold text-brand-red">{{ target.totals.balance | inr }}</dd>
+    <dt class="text-slate-500">Balance</dt><dd class="text-right font-semibold text-brand-red">{{ target.totals.balance | due }}</dd>
     <dt class="text-slate-500">Paid out</dt><dd class="text-right font-semibold">{{ target.totals.expenses | inr }}</dd>
   </dl>
   <a href="/app/payments?{{ 'file_id' if target.kind == 'file' else 'booking_id' }}={{ target.id }}" class="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-blue">See all entries →</a>

@@ -1,4 +1,4 @@
-"""The only two uploads in the app: profile photo and visa photo (FR-1.5, CLAUDE rule 9).
+"""The only two uploads in the app: profile photo and visa photo or PDF (FR-1.5, CLAUDE rule 9).
 Saved under UPLOAD_DIR (outside static/) and served only through the auth-checked /app/uploads route."""
 import os
 import re
@@ -20,19 +20,19 @@ def _kind(head):
     return None
 
 
-def save_photo(upload, folder):
-    """Validate and save one photo. Returns (relative_path, None) or (None, error message).
-    An empty file input returns (None, None)."""
+def save_photo(upload, folder, allow_pdf=False):
+    """Validate and save one photo (or, with allow_pdf, a PDF – the visa often comes as a PDF from the Gulf).
+    Returns (relative_path, None) or (None, error message). An empty file input returns (None, None)."""
     if upload is None or not getattr(upload, "filename", ""):
         return None, None
     data = upload.file.read(MAX_BYTES + 1)
     if not data:
         return None, None
     if len(data) > MAX_BYTES:
-        return None, "Photo must be 5 MB or smaller."
-    ext = _kind(data[:16])
+        return None, ("File" if allow_pdf else "Photo") + " must be 5 MB or smaller."
+    ext = ".pdf" if allow_pdf and data[:5] == b"%PDF-" else _kind(data[:16])
     if not ext:
-        return None, "Only JPG, PNG or WEBP photos are allowed."
+        return None, "Only a PDF or a JPG, PNG or WEBP photo is allowed." if allow_pdf else "Only JPG, PNG or WEBP photos are allowed."
     rel = Path(folder) / f"{secrets.token_hex(12)}{ext}"
     dest = UPLOAD_DIR / rel
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -44,16 +44,18 @@ def kept_photo(rel, folder):
     """A photo saved on an earlier try of the same form (the form came back with another error and the
     browser cannot re-fill a file input). Only a file this app named, inside `folder`, is accepted."""
     rel = (rel or "").strip()
-    if not re.fullmatch(rf"{folder}/[0-9a-f]{{24}}\.(jpg|png|webp)", rel) or not resolve(rel):
+    if not re.fullmatch(rf"{folder}/[0-9a-f]{{24}}\.(jpg|png|webp|pdf)", rel) or not resolve(rel):
         return None
     return rel
 
 
-def photo_from_form(form, folder):
+def photo_from_form(form, folder, allow_pdf=False):
     """New upload if one was chosen, else the photo kept from the previous try. Returns (path, error)."""
-    photo, err = save_photo(form.get("photo"), folder)
+    photo, err = save_photo(form.get("photo"), folder, allow_pdf)
     if not photo and not err:
         photo = kept_photo(form.get("photo_saved"), folder)
+        if photo and photo.endswith(".pdf") and not allow_pdf:
+            photo = None
     return photo, err
 
 

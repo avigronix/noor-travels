@@ -138,7 +138,7 @@
         {% endfor %}
       </div>
       {% for s in locked %}<input type="hidden" name="locked_svc" value="{{ s }}">{% endfor %}
-      <p class="mt-2 text-xs text-slate-500">All Process also adds visa stamping, employment contract and emigration (ECR only). Untick a service to remove its section.</p>
+      <p class="mt-2 text-xs text-slate-500">Work visa: Visa stamping is added after VFS, and Emigration for an ECR passport (no ticket before it). All Process also adds the employment contract. Untick a service to remove its section.</p>
     </fieldset>
     <div data-undo-bar hidden role="status" class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-brand-navy px-4 py-2 text-sm text-white">
       <span data-undo-text></span><button type="button" data-undo class="min-h-11 px-3 font-semibold text-brand-orange">Undo</button>
@@ -184,7 +184,7 @@
       {% set saved_parts = v.sc_parts if v.sc_parts is defined and v.sc_parts else (f.service_charge_parts or {}) %}
       {% if not saved_parts and f.service_charge %}{% set saved_parts = {"other": f.service_charge} %}{% endif %}
       <fieldset class="sm:col-span-2 lg:col-span-4 rounded-xl border border-slate-200 p-3 sm:p-4">
-        <legend class="px-1 text-sm font-semibold text-slate-700">Service charge (₹) <span class="font-normal text-slate-500">– within {{ cap | inr }} + GST</span></legend>
+        <legend class="px-1 text-sm font-semibold text-slate-700">Service charge (₹) <span class="font-normal text-slate-500">– within {{ cap | inr }}{{ ' + GST' if gst_rate }}</span></legend>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {% for key, label in SERVICE_CHARGE_PARTS %}
           {% set val = saved_parts.get(key) %}
@@ -207,7 +207,7 @@
     </div>
     <p data-cap-warn hidden class="mt-2 rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">Service charge is above the cap of {{ cap | inr }} set in settings (Emigration Rules, Rule 25).</p>
     <div class="mt-4 flex items-center justify-between rounded-xl bg-brand-navy/5 px-4 py-3">
-      <span class="text-sm font-medium text-slate-700">Total package (service charge + GST {{ gst_rate | int }}% + costs)</span>
+      <span class="text-sm font-medium text-slate-700">Total package (service charge{{ ' + GST %d%%' % gst_rate if gst_rate }} + costs)</span>
       <output data-total class="font-display text-xl font-semibold text-brand-navy">—</output>
     </div>
   </section>

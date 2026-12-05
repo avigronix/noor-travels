@@ -91,6 +91,13 @@ def inr(value):
     return f"{sign}₹{s}"
 
 
+def due(value):
+    """A balance: '₹5,900', or '₹8,894 extra' when more was received than charged (money to give back)."""
+    if value is None:
+        return "—"
+    return inr(value) if float(value) >= 0 else inr(-float(value)) + " extra"
+
+
 def dmy(value, with_time=False):
     """date/datetime -> '16 Nov 2026' (or '16 Nov 2026, 3:40 pm'). Shown in India time."""
     if not value:
@@ -170,7 +177,7 @@ from common.stages import stage_label  # noqa: E402
 from common.airports import AIRLINES, AIRPORTS, airline_from_flight, airport_label  # noqa: E402
 from common.phones import COUNTRY_CODES, show_mobile, split_mobile  # noqa: E402
 
-templates.env.filters.update(inr=inr, dmy=dmy, mask_passport=mask_passport, hm=hm, hm_str=hm_str, ago=ago, stage=stage_label, phone=show_mobile)
+templates.env.filters.update(inr=inr, due=due, dmy=dmy, mask_passport=mask_passport, hm=hm, hm_str=hm_str, ago=ago, stage=stage_label, phone=show_mobile)
 templates.env.globals.update(biz=BUSINESS, wa_link=wa_link, page_url=page_url, today=date.today, asset=asset, icon=icon,
                              nav_counts=nav_counts, AIRPORTS=AIRPORTS, AIRLINES=AIRLINES, airport_label=airport_label,
                              airline_from_flight=airline_from_flight, COUNTRY_CODES=COUNTRY_CODES, split_mobile=split_mobile)

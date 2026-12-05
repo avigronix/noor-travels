@@ -18,7 +18,7 @@ from common.messages import queue_message
 from common.money import FILE_BALANCE_SQL, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
-                           refresh_file_stage, setting, sync_attempt, to_date)
+                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block)
 from common.phones import join_mobile
 from common.uploads import photo_from_form
 from common.web import form_data, inr, num, pager, render
@@ -291,6 +291,7 @@ def _parse(form, mode):
         ticked.remove("emigration")                    # emigration is ECR only
     if v["visa_type"] in ("umrah", "family"):
         ticked.append(v["visa_type"])
+    ticked = auto_services(v["visa_type"], v["ecr"], ticked)     # stamping after VFS, emigration for ECR
     ticked += [s for s in form.getlist("locked_svc") if s in SERVICES]
     services = {s: clean_section(s, form) for s in ORDER if s in set(ticked)}
     for s in ("stamping", "contract"):           # the agency chosen above fills these stages when left empty
@@ -451,8 +452,9 @@ def _sync_charges(conn, f, services, user):
     label = "Service charge" + (" (" + " · ".join(shown) + ")" if shown else "")
     row = conn.execute("SELECT id FROM charges WHERE file_id = %s AND kind = 'service_charge' LIMIT 1", (f["id"],)).fetchone()
     if row and sc:
-        conn.execute("UPDATE charges SET amount = %s, gst_rate = %s, label = %s, updated_at = now() WHERE id = %s",
-                     (sc, gst, label[:200], row["id"]))
+        # the GST rate stays as it was when the file was made: a later change (GST 0 from Dec 2026) is for new files only
+        conn.execute("UPDATE charges SET amount = %s, label = %s, updated_at = now() WHERE id = %s",
+                     (sc, label[:200], row["id"]))
     elif row:
         conn.execute("DELETE FROM charges WHERE id = %s", (row["id"],))
     elif sc:
@@ -594,6 +596,13 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
     """, (file_id,))
     tickets = fetch_all("SELECT id, ticket_no, pnr, airline, travel_date, status FROM ticket_bookings"
                         " WHERE file_id = %s ORDER BY created_at DESC LIMIT 10", (file_id,))
+    # every money line behind "Received" / "Expenses" – also the ones made on the ticket desk for this file
+    pays = fetch_all("""
+        SELECT p.id, p.paid_on, p.amount, p.direction, p.kind, p.mode, p.receipt_no, p.note, t.ticket_no, t.status AS ticket_status,
+               u.name AS staff_name, EXISTS (SELECT 1 FROM payments r WHERE r.reverses_id = p.id) AS reversed
+        FROM payments p LEFT JOIN ticket_bookings t ON t.id = p.booking_id LEFT JOIN users u ON u.id = p.created_by
+        WHERE p.file_id = %s ORDER BY p.paid_on DESC, p.id DESC LIMIT 15
+    """, (file_id,))
     totals = file_totals(file_id)
     totals["retest"] = fetch_one("SELECT coalesce(sum(amount), 0) AS n FROM charges WHERE file_id = %s AND kind = 'retest'",
                                  (file_id,))["n"]
@@ -601,7 +610,9 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
                           " WHERE m.id = %s AND m.file_id = %s", (msg_id, file_id)) if msg_id else None
     return {
         "f": f, "c": c, "services": services, "courier": courier, "messages": messages, "log": log,
-        "tickets": tickets, "t": totals, "toast_msg": toast_msg, "toast": toast, "SERVICES": SERVICES,
+        "tickets": tickets, "t": totals, "pays": pays, "toast_msg": toast_msg, "toast": toast, "SERVICES": SERVICES,
+        "delete_blockers": delete_blockers(file_id) if user["role"] == "owner" else [],
+        "ticket_blocked": ticket_block(file_id),
         "couriers": fetch_all("SELECT id, name FROM parties WHERE kind = 'courier' AND is_active ORDER BY name LIMIT 30"),
         "done_count": sum(1 for s in services if s["status"] == "done") + 1 + (1 if f["visa_id"] else 0)
                       + (1 if f["status"] == "departed" else 0),
@@ -641,7 +652,8 @@ def _modal_ctx(file_id, fs, mode, errors=None):
         "SELECT service, status FROM file_services WHERE file_id = %s LIMIT 20", (file_id,))}
     waiting = [SERVICES[n]["label"] for n in SERVICES[fs["service"]].get("needs", [])
                if n in services and services[n] != "done"]
-    return {"fs": fs, "file_id": file_id, "mode": mode, "spec": SERVICES[fs["service"]], "waiting": waiting,
+    blocked = ticket_block(file_id) if fs["service"] == "ticket" and fs["status"] != "done" else None
+    return {"fs": fs, "file_id": file_id, "mode": mode, "spec": SERVICES[fs["service"]], "waiting": waiting, "blocked": blocked,
             "missing": missing_fields(fs["service"], fs["data"]), "errors": errors or {}}
 
 
@@ -653,7 +665,7 @@ def mark_done(file_id: int, sid: int, request: Request, form=Depends(form_data),
     from_modal = form.get("from_modal") == "1"
     data = {**fs["data"], **({k: val for k, val in clean_section(fs["service"], form).items()} if from_modal else {})}
     ctx = _modal_ctx(file_id, {**fs, "data": data}, "mark")
-    if not from_modal and (ctx["missing"] or ctx["waiting"]):
+    if ctx["blocked"] or (not from_modal and (ctx["missing"] or ctx["waiting"])):    # ECR: no ticket before emigration
         resp = render(request, "files/_stage_modal.html", ctx)
         resp.headers["HX-Retarget"] = "#modal"
         resp.headers["HX-Reswap"] = "innerHTML"
@@ -705,7 +717,7 @@ def _complete_stage(conn, fs, data, customer_id, user, later=False, warned=None)
     if failed:
         # FR-4.7 / FR-14.3: retest charge = the centre's fee for that attempt
         # retest fee = the cost typed for this stage; medical has no default (often paid at the centre)
-        fee = num(data.get("cost")) or num(fs["cost"]) or {"skill_test": 10000}.get(fs["service"], 0)
+        fee = num(data.get("cost")) or num(fs["cost"])      # typed by staff – no built-in amount
         n = conn.execute("SELECT count(*) AS n FROM stage_attempts WHERE file_service_id = %s AND status = 'failed'",
                          (sid,)).fetchone()["n"]
         if fee:
@@ -910,6 +922,49 @@ def undo_departed(file_id: int, request: Request, user=Depends(require_role("own
         refresh_file_stage(conn, file_id)
         audit(user["id"], "undo_departed", "file", file_id, {}, conn=conn)
     return _stages_response(request, file_id, user, toast="Departed undone – the file is active again")
+
+
+def delete_blockers(file_id):
+    """Why a file may not be deleted. Only a file made by mistake (wrong / double entry) can go: once money has
+    moved or real work is done its history must stay, and the owner uses Cancel instead (SRS 7)."""
+    checks = [
+        ("SELECT 1 FROM payments WHERE file_id = %s LIMIT 1", "A payment is recorded"),
+        ("SELECT 1 FROM refunds WHERE file_id = %s LIMIT 1", "A refund is recorded"),
+        ("SELECT 1 FROM file_services WHERE file_id = %s AND status = 'done' LIMIT 1", "A stage is already done"),
+        ("SELECT 1 FROM ticket_bookings WHERE file_id = %s LIMIT 1", "A ticket is booked on this file"),
+        ("SELECT 1 FROM visa_assignments WHERE file_id = %s LIMIT 1", "A visa was attached to this file"),
+        ("SELECT 1 FROM courier_movements WHERE file_id = %s LIMIT 1", "The passport has courier entries"),
+    ]
+    return [why for sql, why in checks if fetch_one(sql, (file_id,))]
+
+
+@router.post("/{file_id}/delete")
+def delete_file(file_id: int, request: Request, reason: str = Form(..., min_length=3, max_length=300),
+                user=Depends(require_role("owner"))):
+    """Delete a file made by mistake, so its number can be used again. The audit log keeps who, when, why and
+    what the file held. Messages are history and stay: unsent ones are skipped and lose the link to the file."""
+    f = fetch_one("""SELECT f.id, f.serial_no, f.visa_type, f.country, f.package_total, f.created_at, c.name, c.passport_no
+                     FROM files f JOIN customers c ON c.id = f.customer_id WHERE f.id = %s""", (file_id,))
+    if not f:
+        raise HTTPException(404)
+    if delete_blockers(file_id):
+        raise HTTPException(409, "This file has payments or finished work – cancel it instead.")
+    services = [r["service"] for r in fetch_all("SELECT service FROM file_services WHERE file_id = %s LIMIT 30", (file_id,))]
+    with transaction() as conn:
+        conn.execute("UPDATE messages SET status = 'skipped', done_by = %s, done_at = now()"
+                     " WHERE file_id = %s AND status = 'to_send'", (user["id"], file_id))
+        conn.execute("UPDATE messages SET file_id = NULL WHERE file_id = %s", (file_id,))
+        conn.execute("DELETE FROM charges WHERE file_id = %s", (file_id,))
+        conn.execute("DELETE FROM file_services WHERE file_id = %s", (file_id,))   # stage attempts go with them
+        conn.execute("DELETE FROM files WHERE id = %s", (file_id,))
+        # the newest automatic number was deleted: hand it out again to the next new file
+        conn.execute("UPDATE settings SET value = %s WHERE key = 'next_file_serial' AND value = %s",
+                     (str(f["serial_no"]), str(f["serial_no"] + 1)))
+        audit(user["id"], "delete", "file", file_id, {
+            "reason": reason.strip(), "serial_no": f["serial_no"], "customer": f["name"], "passport_no": f["passport_no"],
+            "visa_type": f["visa_type"], "country": f["country"], "package_total": str(f["package_total"]),
+            "created_at": f["created_at"].isoformat(), "services": services}, conn=conn)
+    return RedirectResponse(f"/app/files?deleted={f['serial_no']}", status_code=303)
 
 
 @router.post("/{file_id}/cancel")

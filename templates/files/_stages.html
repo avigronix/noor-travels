@@ -58,7 +58,7 @@
         {% else %}{{ pill('Pending') }}{% endif %}
         {% if s.status == 'done' and (s.details_pending or s.missing) %}{{ pill('Details pending', 'amber') }}{% endif %}
         <span class="ml-auto flex flex-wrap gap-1.5">
-          {% if can_write and s.status not in ('done', 'cancelled', 'failed') %}
+          {% if can_write and s.status not in ('done', 'cancelled', 'failed') and not (s.service == 'ticket' and ticket_blocked) %}
           <button hx-post="/app/files/{{ f.id }}/services/{{ s.id }}/done" hx-target="#stages" hx-swap="outerHTML"
                   class="h-10 px-3 rounded-lg bg-green-600 text-white text-sm font-semibold">✓ Mark done</button>
           {% endif %}
@@ -89,7 +89,9 @@
       {% if s.service == 'ticket' %}
       <div class="mt-2 flex flex-wrap items-center gap-2 text-sm">
         {% for t in tickets %}<a href="/app/tickets/{{ t.id }}" class="rounded-lg border border-slate-200 px-2.5 py-1 text-brand-blue">T-{{ t.ticket_no }} · {{ t.pnr or 'no PNR' }} · {{ t.travel_date | dmy }}</a>{% endfor %}
-        {% if can_write and not tickets %}<a href="/app/tickets/new?file_id={{ f.id }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-brand-red text-brand-red font-semibold">Book ticket on the ticket desk</a>{% endif %}
+        {% if s.status != 'done' and ticket_blocked %}
+        <span class="inline-flex items-center gap-1.5 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm font-medium text-red-800">{{ icon('lock', 'icon-sm') }} {{ ticket_blocked }}</span>
+        {% elif can_write and not tickets %}<a href="/app/tickets/new?file_id={{ f.id }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-brand-red text-brand-red font-semibold">Book ticket on the ticket desk</a>{% endif %}
       </div>
       {% endif %}
     {% endcall %}

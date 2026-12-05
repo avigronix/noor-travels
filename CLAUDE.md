@@ -71,7 +71,7 @@ If an area grows real business logic shared by 2+ routes (e.g. money totals, mes
    (copy `templates/customers/`). Test at 360px width.
 8. **WhatsApp = free `wa.me` link only** (`wa_link(mobile, text)`), with the `messages` table as the "To send"
    queue (Mark sent / Skip). No WhatsApp API, no SMS, no OTP, no paid service of any kind.
-9. **Uploads:** only `visa_photo` and `profile_photo` (jpg/png/webp, ≤ 5 MB), saved under `UPLOAD_DIR`,
+9. **Uploads:** only `visa_photo` (jpg/png/webp, or a PDF – checked by its `%PDF-` start) and `profile_photo` (jpg/png/webp), ≤ 5 MB, saved under `UPLOAD_DIR`,
    served through an auth-checked route – never from `static/`.
 10. Roles: `owner`, `staff`, `accountant`. Staff never see margin / cost price; accountant is read-only.
     Check with `Depends(require_role(...))` in the route, and hide in templates with `user.role`.

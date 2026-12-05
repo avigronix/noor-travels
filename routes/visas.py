@@ -82,7 +82,7 @@ def create_visa(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         errors["visa_date_hijri"] = "Write the Hijri date as DD-MM-YYYY, e.g. 14-05-1448."
     if fetch_one("SELECT 1 FROM visas WHERE visa_no = %s", (v["visa_no"],)):
         errors["visa_no"] = "This visa number is already saved."
-    photo, err = photo_from_form(form, "visa")
+    photo, err = photo_from_form(form, "visa", allow_pdf=True)   # visa copy: photo or PDF
     if err:
         errors["photo"] = err
     if errors:

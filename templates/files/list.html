@@ -11,6 +11,11 @@
   </div>
 </div>
 
+{% set deleted = request.query_params.get('deleted', '') %}
+{% if deleted and deleted.isdigit() %}
+<div role="status" class="mb-4 rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-900">✓ File #{{ deleted }} was deleted. The number can be used again.</div>
+{% endif %}
+
 <form id="filters" hx-get="/app/files" hx-target="#rows" hx-push-url="true"
       hx-trigger="input changed delay:300ms from:#q, change"
       class="flex flex-wrap items-start gap-2 mb-3">

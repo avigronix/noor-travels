@@ -11,7 +11,7 @@
     <dl class="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
       <dt>Received from candidate</dt><dd class="text-right font-semibold">{{ received | inr }}</dd>
       <dt>Less: costs already paid to centres / agencies</dt><dd class="text-right font-semibold">− {{ costs | inr }}</dd>
-      <dt>Less: service charge earned ({{ pct | round(0) | int }}% of {{ f.service_charge | inr }} + GST)</dt><dd class="text-right font-semibold">− {{ earned | inr }}</dd>
+      <dt>Less: service charge earned ({{ pct | round(0) | int }}% of {{ f.service_charge | inr }}{{ ' + GST' if gst }})</dt><dd class="text-right font-semibold">− {{ earned | inr }}</dd>
       <dt class="pt-2 border-t border-slate-200 font-semibold">Refund proposed</dt><dd class="pt-2 border-t border-slate-200 text-right font-display text-xl font-semibold text-brand-red">{{ proposed | inr }}</dd>
     </dl>
     {% if user.role == 'owner' %}

@@ -15,7 +15,8 @@
       <dt class="text-slate-500">Visa date</dt><dd>{{ visa.visa_date_hijri or '—' }} AH{% if visa.visa_date %} (≈ {{ visa.visa_date | dmy }}){% endif %}</dd>
       <dt class="text-slate-500">Same sponsor</dt><dd>{% for o in others %}<a href="/app/visas/{{ o.id }}" class="mr-2 font-mono text-brand-blue">{{ o.visa_no }}</a>{% else %}—{% endfor %}</dd>
     </dl>
-    {% if visa.photo_path %}<a href="/app/uploads/{{ visa.photo_path }}" target="_blank" rel="noopener" hx-boost="false"><img src="/app/uploads/{{ visa.photo_path }}" alt="Visa photo" class="mt-4 max-h-80 rounded-xl border border-slate-200"></a>{% endif %}
+    {% if visa.photo_path and visa.photo_path.endswith('.pdf') %}<a href="/app/uploads/{{ visa.photo_path }}" target="_blank" rel="noopener" hx-boost="false" class="mt-4 inline-flex h-11 items-center gap-2 px-4 rounded-lg border border-red-200 bg-red-50 text-sm font-semibold text-red-700"><span class="font-bold">PDF</span> Open visa PDF</a>
+    {% elif visa.photo_path %}<a href="/app/uploads/{{ visa.photo_path }}" target="_blank" rel="noopener" hx-boost="false"><img src="/app/uploads/{{ visa.photo_path }}" alt="Visa photo" class="mt-4 max-h-80 rounded-xl border border-slate-200"></a>{% endif %}
   </section>
 
   <div class="flex flex-col gap-4">
