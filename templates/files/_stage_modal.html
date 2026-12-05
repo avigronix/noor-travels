@@ -14,10 +14,12 @@
       class="flex flex-col gap-3">
   <input type="hidden" name="from_modal" value="1">
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    {% for fk, flabel, kind, ph in spec.fields %}
+    {% for fk, flabel, kind, ph in spec.fields if fk not in ('cost', 'sell') %}{# costs: Edit file → 3. Package #}
       {% set val = '' if (mode == 'retest' and fk in ('date', 'time', 'result')) else fs.data.get(fk, '') %}
       {% set warn = mode == 'mark' and fk in missing %}
-      {% if kind is string %}
+      {% if fk == 'supplier_other' %}
+        <div data-supplier-other {{ '' if fs.data.get('supplier') == 'Other' else 'hidden' }}>{{ input(fs.service ~ "." ~ fk, flabel, val, placeholder=ph) }}</div>
+      {% elif kind is string %}
         {{ input(fs.service ~ "." ~ fk, flabel, val, type=kind, placeholder=ph, cls=('[&_input]:border-brand-orange' if warn else ''),
                  attrs=('inputmode="numeric"' if kind == 'number' else '')) }}
       {% else %}

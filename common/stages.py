@@ -5,6 +5,7 @@ Field tuples: (key, label, type or list of options, placeholder). SRS 5.3 + docs
 """
 from datetime import date, datetime, time
 
+from common.airports import airport_code
 from common.db import fetch_all, fetch_one, insert
 
 CITIES = ["", "Lucknow", "Patna", "Delhi", "Mumbai", "Ranchi", "Other"]
@@ -88,6 +89,7 @@ SERVICES = {
         "label": "Ticket", "note": "Booked through Akbar Travels or the airline", "color": "bg-brand-red",
         "fields": [("from", "From", "text", "LKO"), ("to", "To", "text", "RUH"), ("date", "Travel date", "date", ""),
                    ("airline", "Airline", "text", ""), ("supplier", "Booked through", ["Akbar Travels", "Airline website", "Other"], ""),
+                   ("supplier_other", "Other – name", "text", "e.g. Sky Travels, Kasia"),
                    ("pnr", "PNR", "text", ""), ("cost", "Cost price (₹)", "number", ""), ("sell", "Selling price (₹)", "number", "")],
         "required": ["date", "pnr"],
     },
@@ -116,15 +118,51 @@ DOCUMENTS = {
 }
 
 
-def auto_services(visa_type, ecr, ticked):
-    """Work visa: Visa stamping always follows VFS, and an ECR passport needs Emigration before the ticket."""
-    out = list(ticked)
+def auto_services(visa_type, ecr, ticked, sponsor_type=None, has_contract=False):
+    """Work visa: Visa stamping always follows VFS, an ECR passport needs Emigration before the ticket, and the
+    employment contract (agreement) is only for a company sponsor – added once a company visa is attached.
+    No visa yet (sponsor not known): a contract stage the file already has stays; a new file gets none."""
+    keep = visa_type == "work" and (sponsor_type == "Company" or (sponsor_type is None and has_contract))
+    out = [s for s in ticked if s != "contract" or keep]
+    if keep and "contract" not in out:
+        out.append("contract")
     if visa_type == "work":
         if "vfs" in out and "stamping" not in out:
             out.append("stamping")
         if ecr == "ECR" and ("stamping" in out or "ticket" in out) and "emigration" not in out:
             out.append("emigration")
     return out
+
+
+def sponsor_type_of(file_id):
+    """'Company' / 'Individual' for the visa attached to a file, None when no visa or not known."""
+    r = fetch_one("""SELECT sp.sponsor_type FROM files f JOIN visas v ON v.id = f.visa_id JOIN sponsors sp ON sp.id = v.sponsor_id
+                     WHERE f.id = %s""", (file_id,))
+    return r["sponsor_type"] if r else None
+
+
+def sync_contract(conn, file_id, user_id):
+    """After a visa is attached: company sponsor → the contract stage is there; individual → a contract stage with
+    nothing done on it goes. Returns 'added', 'removed' or None. Runs in the caller's transaction."""
+    r = conn.execute("""SELECT f.visa_type, f.agency, sp.sponsor_type,
+                               (SELECT s.id FROM file_services s WHERE s.file_id = f.id AND s.service = 'contract' LIMIT 1) AS sid,
+                               (SELECT s.status FROM file_services s WHERE s.file_id = f.id AND s.service = 'contract' LIMIT 1) AS st
+                        FROM files f JOIN visas v ON v.id = f.visa_id JOIN sponsors sp ON sp.id = v.sponsor_id
+                        WHERE f.id = %s""", (file_id,)).fetchone()
+    if not r or r["visa_type"] != "work":
+        return None
+    if r["sponsor_type"] == "Company" and not r["sid"]:
+        from psycopg.types.json import Jsonb
+        insert("file_services", {"file_id": file_id, "service": "contract", "sort_order": ORDER.index("contract") + 1,
+                                 "data": Jsonb({"agency": r["agency"]} if r["agency"] else {})}, conn=conn)
+        return "added"
+    if r["sponsor_type"] == "Individual" and r["sid"] and r["st"] in ("pending", "cancelled"):
+        conn.execute("DELETE FROM charges WHERE file_service_id = %s", (r["sid"],))
+        conn.execute("DELETE FROM file_services WHERE id = %s", (r["sid"],))
+        conn.execute("""UPDATE files SET package_total = (SELECT coalesce(sum(amount * (1 + gst_rate / 100)), 0) FROM charges
+                        WHERE file_id = %s AND kind IN ('service_charge', 'cost', 'ticket')) WHERE id = %s""", (file_id, file_id))
+        return "removed"
+    return None
 
 
 def ticket_block(file_id):
@@ -169,8 +207,10 @@ def clean_section(service, form):
         v = (form.get(f"{service}.{key}") or "").strip()
         if kind == "number":
             v = "".join(ch for ch in v if ch.isdigit() or ch == ".")
-        if key in ("pnr", "from", "to"):
+        if key == "pnr":
             v = v.upper()
+        if key in ("from", "to") and v:
+            v = airport_code(v)           # 'lko', 'Lucknow' or 'LKO – Lucknow…' → 'LKO' (same as the ticket desk)
         data[key] = v
     return data
 

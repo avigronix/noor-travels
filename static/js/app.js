@@ -109,7 +109,10 @@ function refreshSections(form) {
   const ecr = ($("[data-ecr]", form) || {}).value;
   const on = new Set();
   $$("[data-svc]", form).forEach((b) => { if (b.checked) on.add(b.dataset.svc); });
-  if (all) ["stamping", "contract", "emigration"].forEach((k) => on.add(k));
+  if (all) ["stamping", "emigration"].forEach((k) => on.add(k));
+  // employment contract: only for a company sponsor (known once the visa is attached) – common/stages.py auto_services
+  // ("keep": no visa yet and the file already has the stage – it stays until the sponsor is known)
+  if (type === "work" && (form.dataset.sponsor === "Company" || form.dataset.sponsor === "keep")) on.add("contract"); else on.delete("contract");
   if (ecr !== "ECR") on.delete("emigration");
   // same rule as common/stages.py auto_services: stamping follows VFS, ECR needs emigration before the ticket
   if (type === "work" && on.has("vfs")) on.add("stamping");
@@ -117,6 +120,7 @@ function refreshSections(form) {
   if (type === "umrah" || type === "family") on.add(type);
   $$("input[name=locked_svc]", form).forEach((i) => on.add(i.value));
   $$("[data-section]", form).forEach((s) => { s.hidden = !on.has(s.dataset.section); });
+  $$("[data-cost-row]", form).forEach((r) => { r.hidden = !on.has(r.dataset.costRow); });   // costs sit in 3. Package
   updateTotals(form);
 }
 
@@ -134,8 +138,14 @@ function showUndo(form, text, restore) {
   undoTimer = setTimeout(() => { bar.hidden = true; undoState = null; }, 10000);   // FR-2.5: 10 seconds
 }
 
-function snapshot(sec) { return $$("input, select", sec).map((i) => [i, i.value]); }
-function clearSection(sec) { $$("input, select", sec).forEach((i) => { i.value = i.tagName === "SELECT" ? (i.options[0] || {}).value || "" : ""; }); }
+// a service's fields = its section + its cost line in 3. Package
+function fieldsOf(sec) {
+  const form = sec && sec.closest("form");
+  const row = form && sec.dataset.section ? $$('[data-cost-row="' + sec.dataset.section + '"] input', form) : [];
+  return $$("input, select", sec).concat(row);
+}
+function snapshot(sec) { return fieldsOf(sec).map((i) => [i, i.value]); }
+function clearSection(sec) { fieldsOf(sec).forEach((i) => { i.value = i.tagName === "SELECT" ? (i.options[0] || {}).value || "" : ""; }); }
 
 document.addEventListener("change", (e) => {
   const form = regForm(e.target);
@@ -211,8 +221,9 @@ const numOf = (v) => Number(String(v || "").replace(/[^\d.]/g, "")) || 0;
 
 function updateTotals(form) {
   let costs = 0;
-  $$("[data-section]:not([hidden])", form).forEach((sec) => {
-    const sell = $("input[name$='.sell']", sec), cost = $("input[name$='.cost']", sec);
+  const keys = Array.from(new Set($$("[data-cost-row]:not([hidden])", form).map((r) => r.dataset.costRow)));
+  keys.forEach((k) => {
+    const sell = $("input[name='" + k + ".sell']", form), cost = $("input[name='" + k + ".cost']", form);
     costs += numOf(sell && sell.value ? sell.value : cost ? cost.value : 0);
   });
   // service charge = sum of its parts (Visa stamping, GAMCA fees, Skill test, Emigration, Others)
@@ -481,6 +492,15 @@ document.addEventListener("change", async (e) => {
     }
   }
   buttons.forEach((b) => (b.disabled = false));
+});
+
+// ---------- ticket stage: "Booked through" = Other shows a box for the name ----------
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest("select[name='ticket.supplier']");
+  if (!sel) return;
+  const scope = sel.closest("[data-section], form") || document;
+  const box = $("[data-supplier-other]", scope);
+  if (box) box.hidden = sel.value !== "Other";
 });
 
 // ---------- passport scan: the reader (static/js/passport-scan.js + OCR library) loads only on the first click ----------

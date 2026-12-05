@@ -10,6 +10,7 @@
   <section class="card p-4">
     <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
       <dt class="text-slate-500">Sponsor</dt><dd>{{ visa.sponsor_name or '—' }} · {{ visa.sponsor_no or '' }}</dd>
+      <dt class="text-slate-500">Sponsor type</dt><dd>{{ visa.sponsor_type or '—' }}{% if visa.sponsor_type %} <span class="text-slate-500">· {{ 'employment contract needed' if visa.sponsor_type == 'Company' else 'no employment contract' }}</span>{% endif %}</dd>
       <dt class="text-slate-500">Country</dt><dd>{{ visa.country }}</dd>
       <dt class="text-slate-500">Profession</dt><dd>{{ visa.profession or '—' }}</dd>
       <dt class="text-slate-500">Visa date</dt><dd>{{ visa.visa_date_hijri or '—' }} AH{% if visa.visa_date %} (≈ {{ visa.visa_date | dmy }}){% endif %}</dd>

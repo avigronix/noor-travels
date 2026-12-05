@@ -73,7 +73,7 @@
         </span>
       </div>
       {% set bits = [] %}
-      {% for fk, label, kind, ph in spec.fields %}{% if s.data.get(fk) and fk not in ('result',) and s.data.get(fk) != 'Pending' %}{% set _ = bits.append((s.data[fk] | inr) if fk in ('cost', 'sell') else (s.data[fk] | dmy) if kind == 'date' else (s.data[fk] | hm_str) if kind == 'time' else s.data[fk]) %}{% endif %}{% endfor %}
+      {% for fk, label, kind, ph in spec.fields %}{% if s.data.get(fk) and fk not in ('result', 'cost', 'sell') and s.data.get(fk) != 'Pending' and not (fk == 'supplier' and s.data.get(fk) == 'Other' and s.data.get('supplier_other')) %}{% set _ = bits.append( (s.data[fk] | dmy) if kind == 'date' else (s.data[fk] | hm_str) if kind == 'time' else s.data[fk]) %}{% endif %}{% endfor %}
       <p class="text-sm text-slate-500">{{ bits[:5] | join(' · ') or spec.note }}{% if s.waiting_on and s.status != 'done' %} · <span class="text-amber-700">waits for {{ s.waiting_on | join(', ') }}</span>{% endif %}</p>
       {% if s.cancel_reason %}<p class="text-sm text-slate-500">Reason: {{ s.cancel_reason }}</p>{% endif %}
       {% if s.attempts | length > 1 or (s.attempts and s.attempts[0].status in ('failed', 'cancelled')) %}

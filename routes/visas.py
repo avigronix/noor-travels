@@ -10,7 +10,7 @@ from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, transaction
 from common.hijri import to_gregorian
 from common.messages import queue_message
-from common.stages import next_step, to_date
+from common.stages import next_step, refresh_file_stage, sync_contract, to_date
 from common.uploads import photo_from_form
 from common.web import form_data, pager, render
 
@@ -37,7 +37,7 @@ def _list_ctx(q="", status="", attach=None, pg=None):
     elif status == "attached":
         where.append("f.id IS NOT NULL")
     result = paginate(f"""
-        SELECT v.*, s.name AS sponsor_name, s.sponsor_no, f.id AS file_id, f.serial_no, c.name AS customer_name,
+        SELECT v.*, s.name AS sponsor_name, s.sponsor_no, s.sponsor_type, f.id AS file_id, f.serial_no, c.name AS customer_name,
                EXISTS (SELECT 1 FROM visa_assignments a WHERE a.visa_id = v.id AND a.released_on IS NOT NULL) AS was_released
         FROM visas v LEFT JOIN sponsors s ON s.id = v.sponsor_id
         LEFT JOIN files f ON f.visa_id = v.id AND f.status = 'active'
@@ -91,11 +91,15 @@ def create_visa(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         return render(request, "visas/list.html", {**ctx, "errors": errors, "v": v})
 
     with transaction() as conn:
+        stype = "Company" if v["sponsor_type"] == "Company" else "Individual"     # contract only for a company
         sp = conn.execute("SELECT * FROM sponsors WHERE sponsor_no = %s LIMIT 1", (v["sponsor_no"],)).fetchone()
         if not sp:      # FR-5.2 one sponsor, many visas
-            name = v["sponsor_name"] or ("Individual" if v["sponsor_type"] != "Company" else "Company")
-            sp = insert("sponsors", {"sponsor_no": v["sponsor_no"], "name": name,
+            name = v["sponsor_name"] or stype
+            sp = insert("sponsors", {"sponsor_no": v["sponsor_no"], "name": name, "sponsor_type": stype,
                                      "country": v["country"] or "Saudi Arabia"}, conn=conn)
+        elif sp["sponsor_type"] != stype:
+            conn.execute("UPDATE sponsors SET sponsor_type = %s, updated_at = now() WHERE id = %s", (stype, sp["id"]))
+            audit(user["id"], "update", "sponsor", sp["id"], {"sponsor_type": [sp["sponsor_type"], stype]}, conn=conn)
         visa = insert("visas", {
             "sponsor_id": sp["id"], "country": v["country"] or "Saudi Arabia", "visa_no": v["visa_no"],
             "visa_date_hijri": v["visa_date_hijri"] or None,
@@ -123,6 +127,11 @@ def _attach(conn, visa, file_id, reason, user):
     conn.execute("UPDATE files SET visa_id = %s, updated_at = now() WHERE id = %s", (visa["id"], file_id))
     insert("visa_assignments", {"visa_id": visa["id"], "file_id": file_id, "reason": reason, "created_by": user["id"]}, conn=conn)
     audit(user["id"], "visa_attached", "file", file_id, {"visa_no": visa["visa_no"], "reason": reason}, conn=conn)
+    contract = sync_contract(conn, file_id, user["id"])      # company sponsor → agreement stage; individual → none
+    if contract:
+        audit(user["id"], "add_service" if contract == "added" else "remove_service", "file", file_id,
+              {"service": "contract", "reason": "Company sponsor – agreement needed" if contract == "added" else "Individual sponsor – no agreement"}, conn=conn)
+        refresh_file_stage(conn, file_id)
     return queue_message(conn, "visa_attached", f["customer_id"], file_id=file_id, visa_no=visa["visa_no"],
                          next_step=next_step(conn, file_id))
 
@@ -130,7 +139,7 @@ def _attach(conn, visa, file_id, reason, user):
 @router.get("/{visa_id}")
 def visa_detail(visa_id: int, request: Request, user=Depends(require_user)):
     visa = fetch_one("""
-        SELECT v.*, s.name AS sponsor_name, s.sponsor_no, f.id AS file_id, f.serial_no, c.name AS customer_name
+        SELECT v.*, s.name AS sponsor_name, s.sponsor_no, s.sponsor_type, f.id AS file_id, f.serial_no, c.name AS customer_name
         FROM visas v LEFT JOIN sponsors s ON s.id = v.sponsor_id
         LEFT JOIN files f ON f.visa_id = v.id AND f.status = 'active' LEFT JOIN customers c ON c.id = f.customer_id
         WHERE v.id = %s

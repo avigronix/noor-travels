@@ -18,7 +18,7 @@ from common.messages import queue_message
 from common.money import FILE_BALANCE_SQL, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
-                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block)
+                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of)
 from common.phones import join_mobile
 from common.uploads import photo_from_form
 from common.web import form_data, inr, num, pager, render
@@ -200,6 +200,7 @@ def _form_context(request, mode, f=None, c=None, services=None, data=None, locke
     return {
         "mode": mode, "f": f or {}, "c": c or {}, "v": values or {}, "errors": errors or {},
         "warnings": warnings or [], "visa_type": visa_type,
+        "sponsor_type": sponsor_type_of(f["id"]) if f and f.get("id") else None,
         "on": set(services if services is not None else defaults.get(visa_type, [])),
         "data": data or {k: ({"cost": str(int(costs[k]))} if k in costs else {}) for k in ORDER},
         "locked": set(locked), "SERVICES": SERVICES, "ORDER": ORDER, "CHECKBOX_SERVICES": CHECKBOX_SERVICES,
@@ -244,7 +245,7 @@ def _check_serial(raw, file_id=None):
     return n, None
 
 
-def _parse(form, mode):
+def _parse(form, mode, sponsor_type=None, has_contract=False):
     """Read the whole registration form. Returns (customer, file, services{key: data}, money, errors, values)."""
     g = lambda k: (form.get(k) or "").strip()  # noqa: E731
     v = {k: g(k) for k in ("name", "father_name", "dob", "mobile", "family_mobile", "address", "district", "state",
@@ -291,9 +292,12 @@ def _parse(form, mode):
         ticked.remove("emigration")                    # emigration is ECR only
     if v["visa_type"] in ("umrah", "family"):
         ticked.append(v["visa_type"])
-    ticked = auto_services(v["visa_type"], v["ecr"], ticked)     # stamping after VFS, emigration for ECR
+    ticked = auto_services(v["visa_type"], v["ecr"], ticked, sponsor_type, has_contract)   # stamping, emigration (ECR), contract (company)
     ticked += [s for s in form.getlist("locked_svc") if s in SERVICES]
     services = {s: clean_section(s, form) for s in ORDER if s in set(ticked)}
+    if "ticket" in services and "cost" in services["ticket"]:
+        # one "Ticket (₹)" box in 3. Package: that amount is the ticket's price (an empty box means no ticket price)
+        services["ticket"]["sell"] = services["ticket"]["cost"]
     for s in ("stamping", "contract"):           # the agency chosen above fills these stages when left empty
         if s in services and v["agency"] and not services[s].get("agency"):
             services[s]["agency"] = v["agency"]
@@ -406,6 +410,9 @@ def _sync_services(conn, f, cust, services, locked, user):
         fs = existing.get(svc)
         if fs and svc in locked:
             continue                                  # done stage – data only changes through the detail page
+        if fs:
+            data = {**(fs["data"] or {}), **data}      # fields not on the form keep their saved value
+            services[svc] = data
         cost = num(data.get("cost"), None)
         if fs:
             fs = conn.execute("UPDATE file_services SET data = %s, cost = %s, updated_at = now(),"
@@ -476,7 +483,7 @@ def _sync_charges(conn, f, services, user):
             insert("charges", {"file_id": f["id"], "file_service_id": fs["id"], "label": SERVICES[fs["service"]]["label"],
                                "amount": cost, "kind": "cost", "created_by": user["id"]}, conn=conn)
     total = conn.execute("SELECT coalesce(sum(amount * (1 + gst_rate / 100)), 0) AS t FROM charges"
-                         " WHERE file_id = %s AND kind IN ('service_charge', 'cost')", (f["id"],)).fetchone()["t"]
+                         " WHERE file_id = %s AND kind IN ('service_charge', 'cost', 'ticket')", (f["id"],)).fetchone()["t"]   # + booked tickets
     conn.execute("UPDATE files SET package_total = %s WHERE id = %s", (total, f["id"]))
 
 
@@ -504,7 +511,7 @@ def _load_for_edit(file_id):
 @router.post("/{file_id}")
 def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depends(WRITE)):
     f, c, _services, _data, locked = _load_for_edit(file_id)
-    v, services, errors = _parse(form, "edit")
+    v, services, errors = _parse(form, "edit", sponsor_type_of(file_id), "contract" in _services)
     for s in locked:                       # a done stage cannot be unticked (FR-2.6)
         services.setdefault(s, _data.get(s, {}))
     other = fetch_one("SELECT id, name FROM customers WHERE passport_no = %s AND id <> %s", (v["passport_no"], c["id"]))
