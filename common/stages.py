@@ -99,7 +99,7 @@ CHECKBOX_SERVICES = ["medical", "skill_test", "mofa", "vfs", "ticket"]     # sho
 ALL_PROCESS = ["medical", "skill_test", "mofa", "vfs", "stamping", "contract", "emigration", "ticket"]
 VISA_TYPES = [("work", "Work", "Job visa – full process"), ("umrah", "Umrah", "Pilgrimage package"),
               ("family", "Family", "Visit family in KSA"), ("tourist", "Tourist", "Tourist visit")]
-FALLBACK_DEFAULTS = {"work": ALL_PROCESS, "umrah": ["umrah", "ticket"],
+FALLBACK_DEFAULTS = {"work": ALL_PROCESS, "umrah": ["umrah"],        # Umrah ticket only when the customer wants it
                      "family": ["family", "mofa", "vfs", "ticket"], "tourist": ["vfs", "ticket"]}
 
 # Labels for files.current_stage values that are not services
@@ -294,26 +294,31 @@ def setting(key, default=""):
     return row["value"] if row else default
 
 
-def take_file_serial(conn, wanted=None):
-    """File number for a new / renumbered file (FR-1.1). `wanted` is a number typed on the form – e.g. an
-    old paper-register file like #4480 – already checked as free. Without it (or when it equals the counter)
-    the next automatic number is used, skipping any number taken by hand. The counter always stays ahead of
+def series_of(visa_type):
+    """Which paper register a number comes from: work visa files have the file register (4491, 4492 …);
+    Umrah / family / tourist files share the ticket register with the ticket desk (owner, Dec 2026)."""
+    return "file" if visa_type == "work" else "ticket"
+
+
+SERIES_KEY = {"file": "next_file_serial", "ticket": "next_ticket_no"}
+
+
+def take_file_serial(conn, wanted=None, series="file"):
+    """Number for a new / renumbered file – or, with series="ticket", for a ticket or a non-work file (FR-1.1).
+    `wanted` is a number typed on the form – e.g. an old paper-register file like #4480 – already checked as
+    free. Without it (or when it equals the counter) the next automatic number is used, skipping any number
+    already taken (by a file, and in the ticket register also by a ticket). The counter always stays ahead of
     every number given, so an automatic number can never clash. Runs inside the caller's transaction."""
-    row = conn.execute("SELECT value FROM settings WHERE key = 'next_file_serial' FOR UPDATE").fetchone()
+    key = SERIES_KEY[series]
+    row = conn.execute("SELECT value FROM settings WHERE key = %s FOR UPDATE", (key,)).fetchone()
     counter = int(row["value"])
     n = counter if wanted in (None, counter) else wanted
     if n == counter:
-        while conn.execute("SELECT 1 FROM files WHERE serial_no = %s", (n,)).fetchone():
+        while conn.execute("SELECT 1 FROM files WHERE serial_no = %s", (n,)).fetchone() or (
+                series == "ticket" and conn.execute("SELECT 1 FROM ticket_bookings WHERE ticket_no = %s", (n,)).fetchone()):
             n += 1
     if n >= counter:
-        conn.execute("UPDATE settings SET value = %s WHERE key = 'next_file_serial'", (str(n + 1),))
+        conn.execute("UPDATE settings SET value = %s WHERE key = %s", (str(n + 1), key))
     return n
 
 
-def next_serial(conn, key):
-    """Take the next number from settings (file serial, ticket no., receipt no.) inside the caller's
-    transaction. FOR UPDATE stops two staff getting the same number."""
-    row = conn.execute("SELECT value FROM settings WHERE key = %s FOR UPDATE", (key,)).fetchone()
-    n = int(row["value"])
-    conn.execute("UPDATE settings SET value = %s WHERE key = %s", (str(n + 1), key))
-    return n

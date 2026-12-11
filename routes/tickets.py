@@ -15,7 +15,7 @@ from common.messages import IST, queue_message
 from common.money import BOOKING_BALANCE_SQL, booking_totals, next_receipt_no
 from common.phones import join_mobile
 from common.airports import airline_from_flight, airport_code, clean_flight
-from common.stages import STATES, next_serial, refresh_file_stage, setting, ticket_block, to_date, to_time
+from common.stages import STATES, refresh_file_stage, setting, take_file_serial, ticket_block, to_date, to_time
 from common.web import form_data, num, pager, render
 
 router = APIRouter(prefix="/app/tickets", tags=["tickets"])
@@ -265,7 +265,7 @@ def create_ticket(request: Request, form=Depends(form_data), user=Depends(WRITE)
         return render(request, "tickets/form.html", _form_ctx("new", v, errors, pax=pax or [{}], legs=legs or [{}]))
     with transaction() as conn:
         ids = [_pax_customer(conn, p, user) for p in pax]
-        no = next_serial(conn, "next_ticket_no")
+        no = take_file_serial(conn, series="ticket")     # ticket register, shared with non-work files
         supplier = int(v["supplier_id"]) if v["supplier_id"].isdigit() else None
         b = insert("ticket_bookings", {
             "ticket_no": no, "customer_id": ids[0], "file_id": file_id, "supplier_id": supplier,

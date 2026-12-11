@@ -35,11 +35,14 @@
   {# ---------- File number: automatic, or typed for an old paper-register file (FR-1.1) ---------- #}
   <section class="card p-4 sm:p-6">
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-end">
-      {{ input("serial_no", "File number", v.serial_no or (f.serial_no if edit else next_serial), e.serial_no,
-               attrs='inputmode="numeric" maxlength="7" autocomplete="off"') }}
+      {# work visa: file register (4491…); Umrah / family / tourist: the ticket register, shared with the ticket desk #}
+      {% set suggested = next_serial if visa_type == 'work' else next_ticket %}
+      {{ input("serial_no", "File number", v.serial_no or (f.serial_no if edit else suggested), e.serial_no,
+               attrs='inputmode="numeric" maxlength="7" autocomplete="off" data-serial data-next-file="' ~ next_serial ~ '" data-next-ticket="' ~ next_ticket ~ '"') }}
       <p class="text-sm text-slate-500 pb-1">
         {% if edit %}Change only to correct a mistake – the number must not belong to another file.
-        {% else %}Leave <strong>#{{ next_serial }}</strong> for a new file. For an old register file (e.g. 4480) type its number.{% endif %}
+        {% else %}<span data-serial-hint>{{ 'File register' if visa_type == 'work' else 'Ticket register' }}</span>: leave <strong>#<span data-serial-next>{{ suggested }}</span></strong> for a new file.
+          Work visa files use the file register, Umrah / family / tourist the ticket register. For an old register entry type its number.{% endif %}
         {% if user.role == 'owner' %}<a href="/app/settings#money" class="text-brand-blue font-medium whitespace-nowrap">Change the next number →</a>{% endif %}
       </p>
     </div>
@@ -138,10 +141,34 @@
         {% endfor %}
       </div>
       {% for s in locked %}<input type="hidden" name="locked_svc" value="{{ s }}">{% endfor %}
-      <p class="mt-2 text-xs text-slate-500">Work visa: Visa stamping is added after VFS, and Emigration for an ECR passport (no ticket before it). All Process also adds the employment contract. Untick a service to remove its section.</p>
+      <p class="mt-2 text-xs text-slate-500">Work visa: Visa stamping is added after VFS, and Emigration for an ECR passport (no ticket before it). The employment contract is added when a company visa is attached. Untick a service to remove its section.</p>
     </fieldset>
     <div data-undo-bar hidden role="status" class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-brand-navy px-4 py-2 text-sm text-white">
       <span data-undo-text></span><button type="button" data-undo class="min-h-11 px-3 font-semibold text-brand-orange">Undo</button>
+    </div>
+  </section>
+
+  {# ---------- Visa (work visa): attach one already entered, or type a new one here (FR-5.2) ---------- #}
+  {% set pick = (v.visa_pick if v.visa_pick is defined and v.visa_pick else '') or ((f.visa_id | string) if f.visa_id else '') %}
+  {% set nv = v.nv if v.nv is defined and v.nv else {} %}
+  <section id="visa" data-work-only {{ '' if visa_type == 'work' else 'hidden' }} class="card p-4 sm:p-6">
+    <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+      <h2 class="font-display text-lg font-semibold text-brand-navy">Visa</h2>
+      <span class="text-sm text-slate-500">Optional – can be attached later too</span>
+    </div>
+    {% set vopts = [] %}{% for x in free_visas %}{% set _ = vopts.append((x.id | string, x.visa_no ~ ' · ' ~ (x.sponsor or 'Sponsor') ~ (' (' ~ x.sponsor_type ~ ')' if x.sponsor_type else '') ~ ' · ' ~ (x.profession or ''))) %}{% endfor %}
+    {% set _ = vopts.append(("new", "+ New visa – type its details")) %}
+    {{ select("visa_pick", "Attach visa", vopts, pick, e.visa_pick, blank="Not yet", attrs='data-visa-pick', cls="max-w-xl") }}
+    <div data-new-visa {{ '' if pick == 'new' else 'hidden' }} class="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      {{ input("visa_no", "Visa number", nv.visa_no, e.visa_no, required=false) }}
+      {{ input("sponsor_no", "Sponsor ID", nv.sponsor_no, e.sponsor_no) }}
+      {{ select("sponsor_type", "Sponsor type", ["Individual (private)", "Company"], nv.sponsor_type) }}
+      {{ input("sponsor_name", "Sponsor name", nv.sponsor_name, placeholder="As on visa copy") }}
+      {{ input("visa_date_hijri", "Visa date (Hijri)", nv.visa_date_hijri, e.visa_date_hijri, placeholder="DD-MM-YYYY e.g. 14-05-1448",
+               attrs='hx-get="/app/visas/hijri" hx-trigger="input changed delay:400ms, change" hx-target="#reg-hijri-out"') }}
+      <div id="reg-hijri-out">{% with g=None, typed=False %}{% include "visas/_hijri.html" %}{% endwith %}</div>
+      {{ input("visa_profession", "Profession on the visa", nv.profession, e.visa_profession, placeholder="e.g. House Driver") }}
+      <p class="sm:col-span-2 lg:col-span-3 text-xs text-slate-500">Sponsor type decides the employment contract stage (company only). Add the visa photo / PDF on the visa page after saving.</p>
     </div>
   </section>
 
@@ -198,9 +225,13 @@
       <fieldset class="sm:col-span-2 lg:col-span-4 rounded-xl border border-slate-200 p-3 sm:p-4">
         <legend class="px-1 text-sm font-semibold text-slate-700">Service charge (₹) <span class="font-normal text-slate-500">– within {{ cap | inr }}{{ ' + GST' if gst_rate }}</span></legend>
         <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          {# each part opens with its service, like the sections above (app.js refreshSections) #}
           {% for key, label in SERVICE_CHARGE_PARTS %}
-          {% set val = saved_parts.get(key) %}
-          {{ input("sc." ~ key, label, (val | int) if val else '', attrs='inputmode="numeric" placeholder="0" data-sc-part') }}
+          {% set val = saved_parts.get(key) %}{% set when = SC_PART_FOR[key] %}
+          {% set shown = val or when == 'always' or (when == 'nonwork' and visa_type != 'work') or when in on %}
+          <div data-sc-for="{{ when }}" {{ '' if shown else 'hidden' }}>
+            {{ input("sc." ~ key, label, (val | int) if val else '', attrs='inputmode="numeric" placeholder="0" data-sc-part') }}
+          </div>
           {% endfor %}
         </div>
         <p class="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-lg bg-slate-50 px-3 py-2 text-sm"><span class="text-slate-600">Service charge total</span>

@@ -18,7 +18,7 @@ OWNER = require_role("owner")
 BUSINESS_KEYS = [("gstin", "GSTIN"), ("ra_licence_no", "RA licence number"), ("ra_valid_till", "Licence valid till"),
                  ("sac_code", "SAC code"), ("upi_id", "UPI ID (shown in balance reminders)"), ("portal_url", "Website address (for links)")]
 MONEY_KEYS = [("service_charge_cap", "Service charge cap (₹)"), ("gst_rate", "GST on service charge (%)"),
-              ("next_file_serial", "Next file number"), ("next_ticket_no", "Next ticket number"), ("receipt_prefix", "Receipt prefix")]
+              ("next_file_serial", "Next file number"), ("next_ticket_no", "Next ticket-register number (tickets and Umrah / family / tourist files)"), ("receipt_prefix", "Receipt prefix")]
 MAX_STAFF = 4
 
 

@@ -99,7 +99,9 @@ function regForm(el) { return el && el.closest("[data-reg-form]"); }
 function sectionOf(form, key) { return $(`[data-section="${key}"]`, form); }
 function boxOf(form, key) { return $(`[data-svc="${key}"]`, form); }
 function sectionHasData(sec) {
-  return $$("input, select", sec).some((i) => !i.hasAttribute("data-cost") && i.value && i.value !== "Pending");
+  // a dropdown still on its first option (e.g. "Booked through: Akbar Travels") is not something typed
+  return $$("input, select", sec).some((i) => !i.hasAttribute("data-cost") && i.value && i.value !== "Pending"
+    && !(i.tagName === "SELECT" && i.selectedIndex === 0));
 }
 
 // which sections should be visible, from the checkboxes + visa type + ECR
@@ -121,6 +123,11 @@ function refreshSections(form) {
   $$("input[name=locked_svc]", form).forEach((i) => on.add(i.value));
   $$("[data-section]", form).forEach((s) => { s.hidden = !on.has(s.dataset.section); });
   $$("[data-cost-row]", form).forEach((r) => { r.hidden = !on.has(r.dataset.costRow); });   // costs sit in 3. Package
+  // service charge parts follow the services too; a part with an amount stays in view (common/money.py SC_PART_FOR)
+  $$("[data-sc-for]", form).forEach((d) => {
+    const w = d.dataset.scFor, box = $("input", d);
+    d.hidden = !(w === "always" || (w === "nonwork" ? type !== "work" : on.has(w)) || (box && box.value));
+  });
   updateTotals(form);
 }
 
@@ -492,6 +499,23 @@ document.addEventListener("change", async (e) => {
     }
   }
   buttons.forEach((b) => (b.disabled = false));
+});
+
+// ---------- registration: Visa card (work visa only), "+ New visa" shows its boxes ----------
+document.addEventListener("change", (e) => {
+  const pick = e.target.closest("select[data-visa-pick]");
+  if (pick) { const box = $("[data-new-visa]", pick.form); if (box) box.hidden = pick.value !== "new"; }
+  const type = e.target.closest("[data-visa-type]");
+  if (type && type.form) $$("[data-work-only]", type.form).forEach((s) => { s.hidden = type.value !== "work"; });
+  // file number: work visa → file register, others → ticket register (the suggested number follows the type)
+  const serial = type && type.form && $("input[data-serial]", type.form);
+  if (serial) {
+    const next = type.value === "work" ? serial.dataset.nextFile : serial.dataset.nextTicket;
+    if (serial.value === serial.dataset.nextFile || serial.value === serial.dataset.nextTicket || !serial.value) serial.value = next;
+    const hint = $("[data-serial-hint]", type.form), nx = $("[data-serial-next]", type.form);
+    if (hint) hint.textContent = type.value === "work" ? "File register" : "Ticket register";
+    if (nx) nx.textContent = next;
+  }
 });
 
 // ---------- ticket stage: "Booked through" = Other shows a box for the name ----------

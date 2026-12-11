@@ -41,7 +41,7 @@
 
     {% call row(2, 'Visa', 'done' if f.visa_id else 'pending') %}
       <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">2. Visa attached</span>{{ pill('Done', 'green') if f.visa_id else pill('Pending') }}
-        {% if not f.visa_id and can_write %}<a href="/app/visas?attach={{ f.id }}" class="ml-auto h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Attach visa</a>{% endif %}</div>
+        {% if not f.visa_id and can_write %}<a href="/app/files/{{ f.id }}/edit#visa" class="ml-auto h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Attach visa</a>{% endif %}</div>
       <p class="text-sm text-slate-500">{{ ('Visa ' ~ f.visa_no ~ (' · ' ~ f.sponsor_name if f.sponsor_name else '')) if f.visa_id else 'Not attached yet' }}</p>
     {% endcall %}
 

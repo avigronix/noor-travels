@@ -8,7 +8,11 @@ from common.db import fetch_one
 
 # Parts of the office's service charge on a visa file (owner's list). Their sum is files.service_charge (+GST).
 SERVICE_CHARGE_PARTS = [("stamping", "Visa stamping"), ("gamca", "GAMCA fees"), ("skill_test", "Skill test"),
-                        ("emigration", "Emigration charge"), ("other", "Others")]
+                        ("emigration", "Emigration charge"), ("visa", "Visa charge"), ("other", "Others")]
+# When each part shows on the registration form: with its service ticked, "nonwork" = Umrah / family / tourist,
+# "always" = every file. A part that already has an amount always shows (so no saved money goes unseen).
+SC_PART_FOR = {"stamping": "stamping", "gamca": "medical", "skill_test": "skill_test", "emigration": "emigration",
+               "visa": "nonwork", "other": "always"}
 
 _TOTALS = """
     SELECT

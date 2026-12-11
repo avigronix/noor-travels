@@ -15,12 +15,13 @@ from psycopg.types.json import Jsonb
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, stream, transaction, update
 from common.messages import queue_message
-from common.money import FILE_BALANCE_SQL, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
+from common.money import FILE_BALANCE_SQL, SC_PART_FOR, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
-                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of)
+                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of, series_of, SERIES_KEY)
 from common.phones import join_mobile
 from common.uploads import photo_from_form
+from common.visas import attach_visa, check_new_visa, save_new_visa, visa_taken_by
 from common.web import form_data, inr, num, pager, render
 
 router = APIRouter(prefix="/app/files", tags=["files"])
@@ -201,16 +202,21 @@ def _form_context(request, mode, f=None, c=None, services=None, data=None, locke
         "mode": mode, "f": f or {}, "c": c or {}, "v": values or {}, "errors": errors or {},
         "warnings": warnings or [], "visa_type": visa_type,
         "sponsor_type": sponsor_type_of(f["id"]) if f and f.get("id") else None,
+        # visas that can be attached here: free ones, and the one this file already has (FR-5.2)
+        "free_visas": fetch_all("""
+            SELECT v.id, v.visa_no, v.profession, s.name AS sponsor, s.sponsor_type FROM visas v LEFT JOIN sponsors s ON s.id = v.sponsor_id
+            WHERE NOT EXISTS (SELECT 1 FROM files x WHERE x.visa_id = v.id AND x.status = 'active' AND x.id <> %s)
+            ORDER BY v.created_at DESC LIMIT 100""", ((f or {}).get("id") or 0,)),
         "on": set(services if services is not None else defaults.get(visa_type, [])),
         "data": data or {k: ({"cost": str(int(costs[k]))} if k in costs else {}) for k in ORDER},
         "locked": set(locked), "SERVICES": SERVICES, "ORDER": ORDER, "CHECKBOX_SERVICES": CHECKBOX_SERVICES,
         "ALL_PROCESS": ALL_PROCESS, "VISA_TYPES": VISA_TYPES, "defaults_json": json.dumps(defaults),
-        "SERVICE_CHARGE_PARTS": SERVICE_CHARGE_PARTS, "VISA_CITIES": VISA_CITIES, "FILE_AGENCIES": FILE_AGENCIES,
+        "SERVICE_CHARGE_PARTS": SERVICE_CHARGE_PARTS, "SC_PART_FOR": SC_PART_FOR, "VISA_CITIES": VISA_CITIES, "FILE_AGENCIES": FILE_AGENCIES,
         "referrers": fetch_all("SELECT id, name, mobile, place FROM referrers ORDER BY name LIMIT 300"),
         "banks": fetch_all("SELECT id, name FROM bank_accounts WHERE is_active ORDER BY id LIMIT 10"),
         "staff": fetch_all("SELECT id, name FROM users WHERE is_active AND role <> 'accountant' ORDER BY name LIMIT 50"),
         "states": STATES, "countries": COUNTRIES,
-        "next_serial": setting("next_file_serial"), "gst_rate": float(setting("gst_rate", "18") or 0),
+        "next_serial": setting("next_file_serial"), "next_ticket": setting("next_ticket_no"), "gst_rate": float(setting("gst_rate", "18") or 0),
         "cap": float(setting("service_charge_cap", "30000") or 0),
         "active": "files",
     }
@@ -232,16 +238,22 @@ def new_file(request: Request, customer_id: int | None = None, enquiry_id: int |
                                                             services=default_services(values.get("visa_type", "work"))))
 
 
-def _check_serial(raw, file_id=None):
-    """File number typed on the form. Empty = automatic. Returns (number or None, error)."""
-    raw = (raw or "").strip().lstrip("#")
+def _check_serial(raw, file_id=None, visa_type="work"):
+    """File number typed on the form. Empty = automatic. Returns (number or None, error).
+    Work visa: file register. Other visa types: ticket register (also used by the ticket desk)."""
+    raw = (raw or "").strip().lstrip("#").upper().removeprefix("T-")
     if not raw:
         return None, None
     if not raw.isdigit() or not 1 <= int(raw) <= 9999999:
         return None, "Write only the number, e.g. 4480."
     n = int(raw)
+    series = series_of(visa_type)
+    if file_id is None and n == int(setting(SERIES_KEY["ticket" if series == "file" else "file"]) or 0):
+        return None, None          # the other register's suggested number left in the box (visa type changed)
     if fetch_one("SELECT 1 FROM files WHERE serial_no = %s AND id IS DISTINCT FROM %s", (n, file_id)):
         return None, f"File #{n} already exists – use another number."
+    if series == "ticket" and fetch_one("SELECT 1 FROM ticket_bookings WHERE ticket_no = %s", (n,)):
+        return None, f"Ticket T-{n} already has this number in the ticket register – use another number."
     return n, None
 
 
@@ -254,6 +266,11 @@ def _parse(form, mode, sponsor_type=None, has_contract=False):
                            "expected_travel", "assigned_to", "service_charge", "advance", "bank_account_id", "mode_pay",
                            "pay_ref", "customer_id", "enquiry_id", "policy", "consent", "serial_no", "marital_status",
                            "visa_city", "agency")}
+    # visa (work visa): one already entered ("12"), a new one typed here ("new"), or none yet ("")
+    v["visa_pick"] = g("visa_pick")
+    v["nv"] = {"visa_no": g("visa_no").upper().replace(" ", ""), "sponsor_no": g("sponsor_no"), "sponsor_type": g("sponsor_type"),
+               "sponsor_name": g("sponsor_name"), "visa_date_hijri": g("visa_date_hijri"), "visa_date": g("visa_date"),
+               "profession": g("visa_profession"), "country": g("country")}
     v["visa_city"] = v["visa_city"] if v["visa_city"] in VISA_CITIES else ""
     v["agency"] = v["agency"] if v["agency"] in FILE_AGENCIES else ""
     v["passport_no"], v["mobile"] = clean_passport(v["passport_no"]), clean_mobile(v["mobile"])
@@ -280,6 +297,9 @@ def _parse(form, mode, sponsor_type=None, has_contract=False):
     if v["visa_type"] not in dict((t, 1) for t, _l, _h in VISA_TYPES): e["visa_type"] = "Choose a visa type."
     if v["referrer_id"] == "new" and not v["ref_name"]: e["ref_name"] = "Enter the reference person's name."
     if mode == "new" and not v["policy"]: e["policy"] = "Read out the refund policy and tick to confirm."
+    if v["visa_type"] == "work" and v["visa_pick"] == "new":
+        for k, msg in check_new_visa(v["nv"]).items():
+            e["visa_profession" if k == "profession" else k] = msg
     adv = num(v["advance"])
     if adv < 0: e["advance"] = "Advance cannot be negative."
     if adv > 0 and not v["bank_account_id"].isdigit(): e["bank_account_id"] = "Choose where the advance was received."
@@ -315,12 +335,14 @@ def create_file(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         target = cid or (pp_owner and pp_owner["id"])
         if target and fetch_one("SELECT 1 FROM files WHERE customer_id = %s AND status = 'active'", (target,)):
             errors["passport_no"] = "This customer already has an active file – open it instead (FR-1.4)."
-    wanted, serial_err = _check_serial(v["serial_no"])
+    wanted, serial_err = _check_serial(v["serial_no"], None, v["visa_type"])
     if serial_err:
         errors["serial_no"] = serial_err
     photo, photo_err = photo_from_form(form, "profile")
     if photo_err:
         errors["photo"] = photo_err
+    if v["visa_pick"].isdigit() and visa_taken_by(int(v["visa_pick"])):
+        errors["visa_pick"] = "This visa was just attached to another file – choose another."
     if errors:
         v["photo_saved"] = photo or ""         # keep the chosen photo for the next try
         return render(request, "files/form.html", _form_context(
@@ -328,7 +350,7 @@ def create_file(request: Request, form=Depends(form_data), user=Depends(WRITE)):
 
     with transaction() as conn:
         cust = _save_customer(conn, v, int(v["customer_id"]) if v["customer_id"].isdigit() else None, user)
-        serial = take_file_serial(conn, wanted)
+        serial = take_file_serial(conn, wanted, series_of(v["visa_type"]))   # work: file register, others: ticket register
         f = insert("files", {
             "serial_no": serial, "customer_id": cust["id"], "visa_type": v["visa_type"],
             "country": v["country"] or "Saudi Arabia", "service_charge": num(v["service_charge"]),
@@ -340,6 +362,7 @@ def create_file(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         }, conn=conn)
         _sync_services(conn, f, cust, services, set(), user)
         _sync_charges(conn, f, services, user)
+        _visa_from_form(conn, f, v, user)
         if photo:
             conn.execute("INSERT INTO documents (customer_id, kind, path, uploaded_by) VALUES (%s, 'profile_photo', %s, %s)"
                          " ON CONFLICT (customer_id, kind) DO UPDATE SET path = EXCLUDED.path, created_at = now()",
@@ -400,6 +423,20 @@ def _save_customer(conn, v, customer_id, user):
         cust = insert("customers", {**data, "created_by": user["id"]}, conn=conn)
         audit(user["id"], "create", "customer", cust["id"], {}, conn=conn)
     return cust
+
+
+def _visa_from_form(conn, f, v, user):
+    """Attach the visa chosen (or typed) on the registration / edit form – work visa only. A visa photo / PDF is
+    added on the visa's own page. Picking "not yet" never takes a visa off a file (that is Release on the visa page)."""
+    if v["visa_type"] != "work" or not v["visa_pick"]:
+        return None
+    if v["visa_pick"] == "new":
+        visa = save_new_visa(conn, v["nv"], None, user)
+    else:
+        visa = conn.execute("SELECT * FROM visas WHERE id = %s", (int(v["visa_pick"]),)).fetchone()
+        if not visa or f.get("visa_id") == visa["id"]:
+            return None
+    return attach_visa(conn, visa, f["id"], "Attached on the registration form", user)
 
 
 def _sync_services(conn, f, cust, services, locked, user):
@@ -517,12 +554,14 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
     other = fetch_one("SELECT id, name FROM customers WHERE passport_no = %s AND id <> %s", (v["passport_no"], c["id"]))
     if other:
         errors["passport_no"] = f"This passport already belongs to {other['name']}."
-    wanted, serial_err = _check_serial(v["serial_no"], file_id)
+    wanted, serial_err = _check_serial(v["serial_no"], file_id, v["visa_type"])
     if serial_err:
         errors["serial_no"] = serial_err
     photo, photo_err = photo_from_form(form, "profile")
     if photo_err:
         errors["photo"] = photo_err
+    if v["visa_pick"].isdigit() and visa_taken_by(int(v["visa_pick"]), file_id):
+        errors["visa_pick"] = "This visa is attached to another file – choose another."
     if errors:
         v["photo_saved"] = photo or ""
         return render(request, "files/form.html", _form_context(
@@ -533,7 +572,7 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
         v["consent"] = v["consent"] or ""
         cust = _save_customer(conn, v, c["id"], user)
         if wanted and wanted != f["serial_no"]:          # renumber (typo, or an old register number)
-            new_no = take_file_serial(conn, wanted)
+            new_no = take_file_serial(conn, wanted, series_of(v["visa_type"]))
             audit(user["id"], "update", "file", file_id, {"serial_no": [f["serial_no"], new_no]}, conn=conn)
             update("files", file_id, {"serial_no": new_no}, conn=conn)
             # messages not sent yet carry the new number too ("file No. 4489" → "file No. 4490");
@@ -549,6 +588,7 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
         }, conn=conn)
         _sync_services(conn, f, cust, services, set(locked), user)
         _sync_charges(conn, f, services, user)
+        _visa_from_form(conn, f, v, user)
         if photo:
             conn.execute("INSERT INTO documents (customer_id, kind, path, uploaded_by) VALUES (%s, 'profile_photo', %s, %s)"
                          " ON CONFLICT (customer_id, kind) DO UPDATE SET path = EXCLUDED.path, created_at = now()",
