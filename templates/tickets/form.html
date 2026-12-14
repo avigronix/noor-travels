@@ -35,7 +35,6 @@
       {% set sup = [] %}{% for s in suppliers %}{% set _ = sup.append((s.id, s.name)) %}{% endfor %}
       {% set default_sup = (suppliers | selectattr('name', 'equalto', 'Akbar Travels') | map(attribute='id') | first) %}
       {{ select("supplier_id", "Booked through", sup, v.supplier_id or default_sup, blank="Airline website / other") }}
-      {{ input("pnr", "PNR", v.pnr, attrs='autocapitalize="characters"') }}
     </div>
   </section>
 

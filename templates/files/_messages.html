@@ -8,7 +8,9 @@
     <li class="flex items-start justify-between gap-2 py-2 border-t border-slate-100 text-sm">
       <span class="min-w-0"><span class="line-clamp-2 [overflow-wrap:anywhere]">{{ m.body }}</span>
         <span class="block text-xs text-slate-500">{{ (m.done_at or m.created_at) | dmy(true) }}{% if m.done_by_name %} · {{ m.status }} by {{ m.done_by_name }}{% endif %}</span></span>
-      {% if m.status == 'to_send' %}
+      {% if m.status == 'to_send' and not m.is_due %}
+        <span class="shrink-0 text-right text-xs text-slate-500">Scheduled<span class="block font-medium text-slate-700">{{ m.due_at | dmy(true) }}</span></span>
+      {% elif m.status == 'to_send' %}
         <a href="{{ wa_link(c.mobile, m.body) }}" target="_blank" rel="noopener" data-wa-open="{{ m.id }}" class="shrink-0 h-9 inline-flex items-center px-2.5 rounded-lg bg-green-600 text-white text-xs font-semibold">Send</a>
       {% else %}{{ pill(m.status | title, 'green' if m.status == 'sent' else 'slate') }}{% endif %}
     </li>

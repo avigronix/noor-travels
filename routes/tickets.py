@@ -105,7 +105,7 @@ def new_ticket(request: Request, customer_id: int | None = None, file_id: int | 
             d = f["data"] or {}
             values.update(airline=d.get("airline", ""), pnr=d.get("pnr", ""), cost_price=d.get("cost", ""),
                           selling_price=d.get("sell", ""))
-            legs = [{"from_code": d.get("from", ""), "to_code": d.get("to", ""), "date": d.get("date", "")}]
+            legs = [{"from_code": d.get("from", ""), "to_code": d.get("to", ""), "date": d.get("date", ""), "pnr": d.get("pnr", "")}]
         else:
             legs = [{}]
     else:
@@ -147,14 +147,17 @@ def _parse(form):
         p["name"] = " ".join(x for x in (p["first"], p["last"]) if x)
         if p["name"] or p["customer_id"]:
             pax.append(p)
-    lcols = ["from", "to", "date", "time", "flight"]
+    lcols = ["from", "to", "date", "time", "flight", "pnr"]
     ll = {c: form.getlist(f"leg_{c}") for c in lcols}
     legs = []
     for i in range(len(ll["from"])):
         l = {c: (ll[c][i] if i < len(ll[c]) else "").strip() for c in lcols}
         if l["from"] or l["to"]:
+            pnr = l["pnr"].upper().replace(" ", "") or (legs[-1]["pnr"] if legs else "")   # empty: same PNR as the flight before
             legs.append({"from_code": airport_code(l["from"]), "to_code": airport_code(l["to"]), "date": l["date"],
-                         "time": l["time"], "flight_no": clean_flight(l["flight"])})
+                         "time": l["time"], "flight_no": clean_flight(l["flight"]), "pnr": pnr})
+    # the ticket's PNR = the flights' PNRs ("7PDD6M / AB12CD") – lists, search, messages and the file use it
+    v["pnr"] = " / ".join(dict.fromkeys(l["pnr"] for l in legs if l["pnr"])) or v["pnr"]
     e = {}
     if not pax:
         e["pax"] = "Add at least one passenger."
@@ -207,7 +210,8 @@ def _save_legs(conn, booking_id, legs):
         d, t = to_date(l["date"]), to_time(l["time"])
         depart = datetime.combine(d, t, tzinfo=IST) if d and t else (datetime.combine(d, datetime.min.time(), tzinfo=IST) if d else None)
         insert("ticket_legs", {"booking_id": booking_id, "leg_no": i, "from_code": l["from_code"] or "?",
-                               "to_code": l["to_code"] or "?", "depart_at": depart, "flight_no": l["flight_no"] or None}, conn=conn)
+                               "to_code": l["to_code"] or "?", "depart_at": depart, "flight_no": l["flight_no"] or None,
+                               "pnr": l.get("pnr") or None}, conn=conn)
 
 
 def _airline(legs):
@@ -251,7 +255,7 @@ def _queue_ticket_messages(conn, b, legs, v, first=True):
     if v.get("travel_reminder") and b["travel_date"]:      # morning of travel (FR-7.4, travel_day is exempt from quiet hours)
         due = datetime.combine(b["travel_date"], datetime.min.time(), tzinfo=IST).replace(hour=6)
         queue_message(conn, "travel_day", b["customer_id"], file_id=b["file_id"], booking_id=b["id"], due_at=due,
-                      dedupe_key=f"travel:{b['id']}", route=route, pnr=b["pnr"] or "")
+                      dedupe_key=f"travel:{b['id']}", route=route, pnr=b["pnr"] or "", date=b["travel_date"].strftime("%d %b %Y"))
     return msg
 
 
@@ -330,7 +334,7 @@ def edit_ticket(booking_id: int, request: Request, user=Depends(WRITE)):
     b, pax, legs = _load(booking_id)
     v = {k: b[k] for k in ("supplier_id", "airline", "pnr", "status", "file_id")}
     v.update(cost_price=int(b["cost_price"]), selling_price=int(b["selling_price"]))
-    legs_v = [{"from_code": l["from_code"], "to_code": l["to_code"], "flight_no": l["flight_no"],
+    legs_v = [{"from_code": l["from_code"], "to_code": l["to_code"], "flight_no": l["flight_no"], "pnr": l["pnr"],
                "date": l["depart_at"].astimezone(IST).date() if l["depart_at"] else b["travel_date"],
                "time": l["depart_at"].astimezone(IST).strftime("%H:%M") if l["depart_at"] and l["depart_at"].astimezone(IST).hour else ""}
               for l in legs]
@@ -341,7 +345,7 @@ def edit_ticket(booking_id: int, request: Request, user=Depends(WRITE)):
 def save_ticket(booking_id: int, request: Request, form=Depends(form_data), user=Depends(WRITE)):
     b, pax, _legs = _load(booking_id)
     g = lambda k: (form.get(k) or "").strip()  # noqa: E731
-    _v, _p, legs, errors = _parse(form)
+    pv, _p, legs, errors = _parse(form)
     errors.pop("pax", None)        # passengers are not changed on edit
     if errors:
         v = {k: g(k) for k in ("supplier_id", "airline", "pnr", "status", "cost_price", "selling_price")}
@@ -351,7 +355,7 @@ def save_ticket(booking_id: int, request: Request, form=Depends(form_data), user
         nb = conn.execute("""UPDATE ticket_bookings SET supplier_id = %s, airline = %s, pnr = %s, travel_date = %s,
                              cost_price = %s, selling_price = %s, status = %s, updated_at = now() WHERE id = %s RETURNING *""",
                           (int(g("supplier_id")) if g("supplier_id").isdigit() else None, _airline(legs) or b["airline"],
-                           g("pnr").upper().replace(" ", "") or None, to_date(legs[0]["date"]), num(g("cost_price")),
+                           pv["pnr"] or None, to_date(legs[0]["date"]), num(g("cost_price")),
                            num(g("selling_price")), status, booking_id)).fetchone()
         _save_legs(conn, booking_id, legs)
         conn.execute("UPDATE charges SET amount = %s, updated_at = now() WHERE booking_id = %s AND kind = 'ticket'",

@@ -58,7 +58,7 @@ def message_list(request: Request, tab: str = "queue", q: str = "", file_id: str
     if q.strip():
         where.append("(c.name ILIKE %(q)s OR c.mobile ILIKE %(q)s)"); params["q"] = f"%{q.strip()}%"
     result = paginate(f"""
-        SELECT m.*, c.name, c.mobile, f.serial_no, t.ticket_no, u.name AS done_by_name, mt.title
+        SELECT m.*, c.name, c.mobile, f.serial_no, t.ticket_no, u.name AS done_by_name, mt.title, m.due_at <= now() AS is_due
         FROM messages m JOIN customers c ON c.id = m.customer_id
         LEFT JOIN files f ON f.id = m.file_id LEFT JOIN ticket_bookings t ON t.id = m.booking_id
         LEFT JOIN users u ON u.id = m.done_by LEFT JOIN message_templates mt ON mt.trigger = m.trigger
@@ -107,9 +107,11 @@ def prepare_group(request: Request, group: str = Form(...), user=Depends(WRITE))
             rows = conn.execute("""SELECT t.id, t.customer_id, t.file_id, t.pnr,
                     (SELECT (array_agg(l.from_code ORDER BY l.leg_no))[1] || ' → ' || string_agg(l.to_code, ' → ' ORDER BY l.leg_no) FROM ticket_legs l WHERE l.booking_id = t.id) AS route
                 FROM ticket_bookings t WHERE t.travel_date = %s AND t.status = 'booked' LIMIT 200""", (tomorrow,)).fetchall()
-            for r in rows:
+            morning = datetime.combine(tomorrow, datetime.min.time(), tzinfo=IST).replace(hour=6)
+            for r in rows:      # "today is your flight" must reach them on the day itself, not the day before
                 n += bool(queue_message(conn, "travel_day", r["customer_id"], file_id=r["file_id"], booking_id=r["id"],
-                                        dedupe_key=f"travel:{r['id']}", route=r["route"] or "", pnr=r["pnr"] or ""))
+                                        due_at=morning, dedupe_key=f"travel:{r['id']}", route=r["route"] or "",
+                                        pnr=r["pnr"] or "", date=tomorrow.strftime("%d %b %Y")))
         elif group in SERVICES:
             rows = conn.execute("""SELECT a.id, a.on_date, a.at_time, a.city, s.service, s.data->>'centre' AS centre, f.id AS file_id, f.customer_id
                 FROM stage_attempts a JOIN file_services s ON s.id = a.file_service_id JOIN files f ON f.id = s.file_id

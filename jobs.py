@@ -78,7 +78,8 @@ def travel_reminders(conn, now):
     for r in rows:
         at = datetime.combine(r["travel_date"], datetime.min.time(), tzinfo=IST).replace(hour=6)
         n += bool(queue_message(conn, "travel_day", r["customer_id"], file_id=r["file_id"], booking_id=r["id"], due_at=at,
-                                dedupe_key=f"travel:{r['id']}", route=r["route"] or "", pnr=r["pnr"] or ""))
+                                dedupe_key=f"travel:{r['id']}", route=r["route"] or "", pnr=r["pnr"] or "",
+                                date=r["travel_date"].strftime("%d %b %Y")))
     return n
 
 

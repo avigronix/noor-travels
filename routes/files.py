@@ -109,10 +109,12 @@ def file_list(
         WHERE {' AND '.join(w2)} GROUP BY 1 ORDER BY 2 DESC LIMIT 20
     """, p2)
     staff = fetch_all("SELECT id, name FROM users WHERE is_active ORDER BY name LIMIT 50")
-    chips = {k: v for k, v in args.items() if k != "q" and v}
+    # on the Umrah visas page the visa type is the page itself – not a removable filter
+    chips = {k: v for k, v in args.items() if k != "q" and v and not (k == "visa_type" and v == "umrah")}
     return render(request, "files/list.html", {
         **args, "result": result, "tabs": tabs, "staff": staff, "chips": chips,
-        "filters_on": len([k for k in chips if k != "stage"]), "countries": COUNTRIES, "active": "files",
+        "filters_on": len([k for k in chips if k != "stage"]), "countries": COUNTRIES,
+        "active": "umrah" if visa_type == "umrah" else "files",       # sidebar "Umrah visas" = this list for Umrah
         "export_qs": request.url.query,
     }, partial="files/_rows.html")
 
@@ -223,8 +225,11 @@ def _form_context(request, mode, f=None, c=None, services=None, data=None, locke
 
 
 @router.get("/new")
-def new_file(request: Request, customer_id: int | None = None, enquiry_id: int | None = None, user=Depends(WRITE)):
+def new_file(request: Request, customer_id: int | None = None, enquiry_id: int | None = None, visa_type: str = "",
+             user=Depends(WRITE)):
     c, values = {}, {}
+    if visa_type in ("work", "umrah", "family", "tourist"):     # e.g. "+ New Umrah visa" on the Umrah visas page
+        values["visa_type"] = visa_type
     if customer_id:
         c = fetch_one("SELECT * FROM customers WHERE id = %s", (customer_id,)) or {}
     elif enquiry_id:      # FR-16.2 convert enquiry → registration
@@ -638,7 +643,7 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
         WHERE m.file_id = %s ORDER BY m.sent_on DESC, m.id DESC LIMIT 30
     """, (file_id,))
     messages = fetch_all("""
-        SELECT m.*, u.name AS done_by_name FROM messages m LEFT JOIN users u ON u.id = m.done_by
+        SELECT m.*, u.name AS done_by_name, m.due_at <= now() AS is_due FROM messages m LEFT JOIN users u ON u.id = m.done_by
         WHERE m.file_id = %s ORDER BY m.created_at DESC LIMIT 8
     """, (file_id,))
     log = fetch_all("""

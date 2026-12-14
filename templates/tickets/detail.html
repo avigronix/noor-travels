@@ -37,7 +37,7 @@
     <h2 class="font-semibold mb-2">Flight</h2>
     {% for l in legs %}
     <div class="flex justify-between gap-2 py-2 border-t border-slate-100 text-sm"><span class="font-semibold" title="{{ airport_label(l.from_code) }} → {{ airport_label(l.to_code) }}">{{ l.from_code }} → {{ l.to_code }}{% if l.flight_no %} <span class="font-normal text-slate-500">· {{ l.flight_no }}{% if airline_from_flight(l.flight_no) %} ({{ airline_from_flight(l.flight_no) }}){% endif %}</span>{% endif %}<span class="block text-xs font-normal text-slate-500">{{ (AIRPORTS.get(l.from_code) or [l.from_code])[0] }} → {{ (AIRPORTS.get(l.to_code) or [l.to_code])[0] }}</span></span>
-      <span>{{ l.depart_at | dmy(true) if l.depart_at else '—' }}</span></div>
+      <span class="text-right">{{ l.depart_at | dmy(true) if l.depart_at else '—' }}{% if l.pnr %}<span class="block text-xs font-mono text-slate-600">PNR {{ l.pnr }}</span>{% endif %}</span></div>
     {% endfor %}
     <p class="mt-2 text-sm text-slate-500">{{ b.airline or '' }} · booked through {{ b.supplier or 'airline / other' }}</p>
     <h2 class="font-semibold mt-4 mb-2">Passengers</h2>
