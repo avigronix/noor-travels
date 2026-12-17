@@ -7,6 +7,7 @@
     <p class="mt-1 text-sm text-slate-600">काम वाले दिन हम उसी दिन आपको कॉल करते हैं।</p>
   </div>
   <form hx-post="/enquiry" hx-target="closest section" hx-swap="outerHTML" class="flex flex-col gap-3" novalidate>
+    <input type="text" name="website" value="" tabindex="-1" autocomplete="off" aria-hidden="true" class="hidden">{# spam trap: people never see it, bots fill it #}
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">आपका नाम *
         <input name="name" value="{{ f.name or '' }}" required maxlength="120" placeholder="पूरा नाम" autocomplete="name"

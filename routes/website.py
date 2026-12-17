@@ -4,7 +4,7 @@ import re
 from fastapi import APIRouter, Form, Request
 from fastapi.responses import PlainTextResponse, Response
 
-from common.db import insert
+from common.db import fetch_one, insert
 from common.web import BUSINESS, render
 
 router = APIRouter(tags=["website"])
@@ -57,6 +57,7 @@ def enquiry(
     mobile: str = Form("", max_length=20),
     service: str = Form("", max_length=60),
     message: str = Form("", max_length=1000),
+    website: str = Form("", max_length=200),
 ):
     form = {"name": name.strip(), "mobile": re.sub(r"\D", "", mobile), "service": service, "message": message.strip()}
     if len(form["mobile"]) == 12 and form["mobile"].startswith("91"):
@@ -69,6 +70,12 @@ def enquiry(
     if errors:
         return render(request, "website/_enquiry_form.html", {"form": form, "errors": errors})
 
+    # Spam guard: a bot fills the hidden "website" box, and one mobile gets at most 3 enquiries a day.
+    # Both still see the thank-you so they learn nothing.
+    recent = fetch_one("SELECT count(*) AS n FROM enquiries WHERE mobile = %s AND created_at > now() - interval '1 day'",
+                       (form["mobile"],))["n"]
+    if website or recent >= 3:
+        return render(request, "website/_enquiry_thanks.html", form)
     insert("enquiries", {
         "name": form["name"], "mobile": form["mobile"],
         "service": service or None, "message": form["message"] or None,
