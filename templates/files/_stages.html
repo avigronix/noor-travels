@@ -33,6 +33,16 @@
   </li>
   {%- endmacro %}
 
+  {# ECNR passport: no emigration – shown as a point just above Ticket, so the list always says what happens about emigration #}
+  {% macro ecnr_row(n) -%}
+    {% call row(0, 'Emigration', 'done') %}
+      <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ n }}. Emigration</span>{{ pill('Not needed', 'green') }}</div>
+      <p class="text-sm text-slate-500">ECNR passport – the ticket can be booked without emigration</p>
+    {% endcall %}
+  {%- endmacro %}
+  {% set names = services | map(attribute='service') | list %}
+  {% set ecnr_at = (names.index('ticket') if 'ticket' in names else names | length) if ecnr_point else -1 %}
+
   <ol>
     {% call row(1, 'Registration', 'done') %}
       <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">1. Registration</span>{{ pill('Done', 'green') }}</div>
@@ -47,10 +57,12 @@
 
     {% for s in services %}
     {% set spec = SERVICES[s.service] %}
+    {% if loop.index0 == ecnr_at %}{{ ecnr_row(loop.index + 2) }}{% endif %}
+    {% set num = loop.index + 2 + (1 if 0 <= ecnr_at <= loop.index0 else 0) %}
     {% set state = 'done' if s.status == 'done' else 'failed' if s.status == 'failed' else 'cancelled' if s.status == 'cancelled' else 'now' if (s.status == 'scheduled' or f.current_stage == s.service) else 'pending' %}
-    {% call row(loop.index + 2, spec.label, state) %}
+    {% call row(num, spec.label, state) %}
       <div class="flex flex-wrap items-center gap-2">
-        <span class="font-semibold {{ 'line-through text-slate-400' if s.status == 'cancelled' }}">{{ loop.index + 2 }}. {{ spec.label }}</span>
+        <span class="font-semibold {{ 'line-through text-slate-400' if s.status == 'cancelled' }}">{{ num }}. {{ spec.label }}</span>
         {% if s.status == 'done' %}{{ pill(s.data.result if s.data.result and s.data.result != 'Pending' else 'Done', 'green') }}
         {% elif s.status == 'failed' %}{{ pill((spec.fail or 'Failed') ~ ' – retest needed', 'red') }}
         {% elif s.status == 'cancelled' %}{{ pill('Cancelled') }}
@@ -97,13 +109,7 @@
     {% endcall %}
     {% endfor %}
 
-    {# ECNR passport: no emigration – shown as a point so the list always says what happens about emigration #}
-    {% if ecnr_point %}
-    {% call row(0, 'Emigration', 'done') %}
-      <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ services | length + 3 }}. Emigration</span>{{ pill('Not needed', 'green') }}</div>
-      <p class="text-sm text-slate-500">ECNR passport – the ticket can be booked without emigration</p>
-    {% endcall %}
-    {% endif %}
+    {% if ecnr_at == names | length %}{{ ecnr_row(names | length + 3) }}{% endif %}
     {# Departed is the last step: it waits for the visa and every stage that is not cancelled (routes/files.py departure_blockers) #}
     {% set still_open = [] %}
     {% if not f.visa_id %}{% set _ = still_open.append('Visa attached') %}{% endif %}
