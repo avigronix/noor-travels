@@ -45,13 +45,33 @@
 
 {# ================= HERO: full-bleed photo ================= #}
 <section aria-label="Introduction" class="relative isolate overflow-hidden bg-brand-navy text-white">
-  {# Dubai skyline with Burj Khalifa (Unsplash, David Rodrigo). Phones get a portrait crop with the tower in
-     the middle; wider screens a crop that puts the tower between the text and the card. Preloaded in <head>. #}
-  <picture>
-    <source media="(max-width: 767px)" srcset="{{ asset('img/photos/dubai-720m.webp') }}" width="720" height="1048">
-    <img src="{{ asset('img/photos/dubai-1440.webp') }}" srcset="{{ asset('img/photos/dubai-1024.webp') }} 1024w, {{ asset('img/photos/dubai-1440.webp') }} 1440w" sizes="100vw"
-         alt="" width="1440" height="1152" fetchpriority="high" decoding="async" class="absolute inset-0 -z-20 h-full w-full object-cover object-[center_40%]">
-  </picture>
+  {# Photo slider behind the hero (static/js/app.js "hero slider"). The heading and buttons never move – only the
+     scenery changes, each photo tied to one service. Slide 1 (Dubai skyline, Unsplash) is preloaded in <head>;
+     the others carry data-srcset and are fetched only after the page has loaded, so the first paint stays fast.
+     Phones get portrait crops (…-720m). Scenery only – never shown as our office or customers (FR-15.4). #}
+  {% set slides = [
+    {"key": "dubai", "label": "Gulf work visa · दुबई", "href": "/services#work", "pos": "object-[center_40%]", "h": 1152},
+    {"key": "riyadh", "label": "Saudi work visa · रियाद", "href": "/services#work", "pos": "object-[75%_center]", "h": 960},
+    {"key": "kaaba", "label": "Umrah · मक्का", "href": "/umrah", "pos": "object-center", "h": 1080},
+    {"key": "madinah", "label": "Umrah · मदीना", "href": "/umrah", "pos": "object-center", "h": 1080},
+    {"key": "wing", "label": "Air ticket · देश और विदेश", "href": "/services#tickets", "pos": "object-center", "h": 960},
+  ] %}
+  <div data-hero-slider aria-hidden="true" class="absolute inset-0 -z-20">
+    {% for sl in slides %}
+    {% if loop.first %}
+    <picture data-slide class="absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none opacity-100">
+      <source media="(max-width: 767px)" srcset="{{ asset('img/photos/dubai-720m.webp') }}" width="720" height="1048">
+      <img src="{{ asset('img/photos/dubai-1440.webp') }}" srcset="{{ asset('img/photos/dubai-1024.webp') }} 1024w, {{ asset('img/photos/dubai-1440.webp') }} 1440w" sizes="100vw"
+           alt="" width="1440" height="1152" fetchpriority="high" decoding="async" class="h-full w-full object-cover {{ sl.pos }}">
+    </picture>
+    {% else %}
+    <picture data-slide class="absolute inset-0 transition-opacity duration-700 motion-reduce:transition-none opacity-0">
+      <source media="(max-width: 767px)" data-srcset="{{ asset('img/photos/hero-' ~ sl.key ~ '-720m.webp') }}" width="720" height="1048">
+      <img data-srcset="{{ asset('img/photos/hero-' ~ sl.key ~ '-1440.webp') }}" alt="" width="1440" height="{{ sl.h }}" decoding="async" class="h-full w-full object-cover {{ sl.pos }}">
+    </picture>
+    {% endif %}
+    {% endfor %}
+  </div>
   <div aria-hidden="true" class="absolute inset-0 -z-10 bg-gradient-to-b from-brand-navy/80 via-brand-navy/55 to-brand-navy/85 lg:bg-gradient-to-r lg:from-brand-navy/95 lg:from-20% lg:via-brand-navy/45 lg:via-50% lg:to-transparent"></div>
   <div aria-hidden="true" class="absolute inset-x-0 bottom-0 -z-10 h-32 bg-gradient-to-t from-brand-navy/90 to-transparent"></div>
 
@@ -93,6 +113,17 @@
       <div class="relative -mt-4 ml-6 mr-2 sm:ml-12 rounded-2xl rounded-tl-sm bg-[#DCF8C6] p-3 text-sm text-slate-800 shadow-xl shadow-black/20">
         <span class="block text-[11px] font-semibold text-green-800">WhatsApp · Noor Travels Services</span>
         अस्सलामु अलैकुम, आपका Medical पास हो गया। अगला कदम: Visa stamping, मुंबई और नई दिल्ली।</div>
+    </div>
+  </div>
+
+  <div data-hero-controls class="max-w-[1200px] mx-auto px-4 pb-5 flex flex-wrap items-center gap-x-3 gap-y-2">
+    <a data-hero-label href="{{ slides[0].href }}" class="inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-full bg-brand-navy/50 border border-white/20 backdrop-blur px-4 text-sm font-semibold text-white hover:bg-brand-navy/70">
+      <span class="w-2 h-2 rounded-full bg-brand-orange"></span><span data-hero-text>{{ slides[0].label }}</span>{{ icon('arrow-right', 'icon-sm') }}</a>
+    <div class="flex items-center rounded-full bg-brand-navy/50 border border-white/15 backdrop-blur px-1" role="group" aria-label="Photos">
+      {% for sl in slides %}
+      <button type="button" data-hero-dot="{{ loop.index0 }}" data-label="{{ sl.label }}" data-href="{{ sl.href }}" aria-label="{{ sl.label }}" {% if loop.first %}aria-current="true"{% endif %}
+              class="group grid place-items-center w-9 h-11"><span class="block h-2 rounded-full transition-all {{ 'w-6 bg-brand-orange' if loop.first else 'w-2 bg-white/50 group-hover:bg-white' }}"></span></button>
+      {% endfor %}
     </div>
   </div>
 

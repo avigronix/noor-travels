@@ -333,6 +333,13 @@ document.addEventListener("click", (e) => {
   btn.textContent = show ? "Hide" : "Show";
 });
 
+// login: warn when Caps Lock is on while typing the password
+document.addEventListener("keyup", (e) => {
+  if (!e.target.matches || !e.target.matches("[data-password]") || !e.getModifierState) return;
+  const hint = e.target.closest("label") && e.target.closest("label").querySelector("[data-caps]");
+  if (hint) hint.hidden = !e.getModifierState("CapsLock");
+});
+
 // a form button shows it is working while the request runs (slow networks: no double submits)
 document.addEventListener("htmx:beforeRequest", (e) => {
   const form = e.detail.elt.closest && e.detail.elt.closest("form");
@@ -628,3 +635,47 @@ document.addEventListener("click", (e) => {
     try { input.showPicker(); } catch (_) {}
   }
 });
+
+// ---------- website hero slider: the photo behind the heading changes every 4 s ----------
+// Text and buttons stay put; only [data-slide] pictures cross-fade. Photos 2+ load after the page has loaded.
+// Keeps running under the mouse (the mouse sits on the big hero most of the time); waits only in a hidden tab.
+function initHeroSlider(root) {
+  const box = root.querySelector ? root.querySelector("[data-hero-slider]:not([data-ready])") : null;
+  if (!box) return;
+  box.dataset.ready = "1";
+  const slides = $$("[data-slide]", box), dots = $$("[data-hero-dot]"), hero = box.parentElement;
+  const label = $("[data-hero-label]"), text = $("[data-hero-text]");
+  let now = 0, timer = null;
+  const load = (pic) => $$("[data-srcset]", pic).forEach((el) => { el.srcset = el.dataset.srcset; el.removeAttribute("data-srcset"); });
+  function show(i) {
+    now = (i + slides.length) % slides.length;
+    load(slides[now]); load(slides[(now + 1) % slides.length]);           // the next one is ready before its turn
+    slides.forEach((s, k) => { s.classList.toggle("opacity-100", k === now); s.classList.toggle("opacity-0", k !== now); });
+    dots.forEach((d, k) => {
+      const on = k === now, bar = d.firstElementChild;
+      d.toggleAttribute("aria-current", on);
+      bar.classList.toggle("w-6", on); bar.classList.toggle("bg-brand-orange", on);
+      bar.classList.toggle("w-2", !on); bar.classList.toggle("bg-white/50", !on);
+    });
+    if (label) { label.href = dots[now].dataset.href; text.textContent = dots[now].dataset.label; }
+  }
+  function start() {
+    clearInterval(timer);
+    timer = setInterval(() => {
+      if (!document.contains(box)) clearInterval(timer);            // left the home page (hx-boost swap)
+      else if (!document.hidden) show(now + 1);
+    }, 4000);
+  }
+  dots.forEach((d) => d.addEventListener("click", () => { show(+d.dataset.heroDot); start(); }));
+  let x0 = null;                                                         // swipe on phones
+  hero.addEventListener("touchstart", (e) => { x0 = e.touches[0].clientX; }, { passive: true });
+  hero.addEventListener("touchend", (e) => {
+    if (x0 === null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) { show(now + (dx < 0 ? 1 : -1)); start(); }
+  }, { passive: true });
+  const go = () => { load(slides[1]); start(); };
+  if (document.readyState === "complete") go(); else window.addEventListener("load", go, { once: true });
+}
+document.addEventListener("DOMContentLoaded", () => initHeroSlider(document));
+document.addEventListener("htmx:load", (e) => initHeroSlider(e.detail.elt));
