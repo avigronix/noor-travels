@@ -97,12 +97,19 @@
     {% endcall %}
     {% endfor %}
 
+    {# ECNR passport: no emigration – shown as a point so the list always says what happens about emigration #}
+    {% if ecnr_point %}
+    {% call row(0, 'Emigration', 'done') %}
+      <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ services | length + 3 }}. Emigration</span>{{ pill('Not needed', 'green') }}</div>
+      <p class="text-sm text-slate-500">ECNR passport – the ticket can be booked without emigration</p>
+    {% endcall %}
+    {% endif %}
     {# Departed is the last step: it waits for the visa and every stage that is not cancelled (routes/files.py departure_blockers) #}
     {% set still_open = [] %}
     {% if not f.visa_id %}{% set _ = still_open.append('Visa attached') %}{% endif %}
     {% for s in services if s.status not in ('done', 'cancelled') %}{% set _ = still_open.append(SERVICES[s.service].label) %}{% endfor %}
     {% call row(0, 'Departed', 'done' if f.status == 'departed' else 'pending', last=true) %}
-      <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ services | length + 3 }}. Departed</span>
+      <div class="flex flex-wrap items-center gap-2"><span class="font-semibold">{{ services | length + (4 if ecnr_point else 3) }}. Departed</span>
         {{ pill('Done', 'green') if f.status == 'departed' else pill('Pending') }}
         {% if can_write and f.status == 'active' %}
         <button hx-post="/app/files/{{ f.id }}/departed" hx-target="#stages" hx-swap="outerHTML"

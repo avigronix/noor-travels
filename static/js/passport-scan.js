@@ -564,7 +564,11 @@
 
   function setVal(el, v) {
     if (!el || !v) return;
-    el.value = v;
+    if (el.type === "radio") {             // ECR / ECNR cards: tick the one that matches
+      el = $(`input[name="${el.name}"][value="${v}"]`, el.form || document);
+      if (!el) return;
+      el.checked = true;
+    } else el.value = v;
     el.dispatchEvent(new Event("input", { bubbles: true }));
     el.dispatchEvent(new Event("change", { bubbles: true }));
     el.classList.add("ring-2", "ring-green-400", "bg-green-50");

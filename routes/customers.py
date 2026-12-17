@@ -11,10 +11,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 
 from common.auth import require_role, require_user
-from common.db import audit, execute, fetch_all, fetch_one, paginate, update
+from common.db import audit, execute, fetch_all, fetch_one, paginate, transaction, update
 from common.money import customer_totals
 from common.phones import join_mobile
-from common.stages import STATES, to_date
+from common.stages import STATES, sync_emigration, to_date
 from common.uploads import photo_from_form
 from common.web import form_data, pager, render
 
@@ -157,17 +157,21 @@ def save_customer(customer_id: int, request: Request, form=Depends(form_data), u
     if errors:
         return render(request, "customers/edit.html", _edit_ctx({**c, **v, "whatsapp_consent": bool(v["whatsapp_consent"]),
                                                                   "photo_saved": photo or ""}, errors))
-    update("customers", customer_id, {
-        "name": v["name"], "father_name": v["father_name"] or None, "dob": to_date(v["dob"]), "mobile": v["mobile"],
-        "family_mobile": v["family_mobile"] or None, "address": v["address"] or None,
-        "district": v["district"] or None, "state": v["state"] or None, "pin": v["pin"] or None,
-        "passport_no": v["passport_no"] or None, "passport_issue": to_date(v["passport_issue"]),
-        "passport_expiry": to_date(v["passport_expiry"]), "passport_place": v["passport_place"] or None,
-        "ecr": v["ecr"] if v["ecr"] in ("ECR", "ECNR") else None, "profession": v["profession"] or None,
-        "referrer_id": int(v["referrer_id"]) if v["referrer_id"].isdigit() else None,
-        "whatsapp_consent": bool(v["whatsapp_consent"]),
-        "marital_status": v["marital_status"] if v["marital_status"] in ("Married", "Unmarried") else None,
-    })
+    with transaction() as conn:
+        update("customers", customer_id, {
+          "name": v["name"], "father_name": v["father_name"] or None, "dob": to_date(v["dob"]), "mobile": v["mobile"],
+          "family_mobile": v["family_mobile"] or None, "address": v["address"] or None,
+          "district": v["district"] or None, "state": v["state"] or None, "pin": v["pin"] or None,
+          "passport_no": v["passport_no"] or None, "passport_issue": to_date(v["passport_issue"]),
+          "passport_expiry": to_date(v["passport_expiry"]), "passport_place": v["passport_place"] or None,
+          "ecr": v["ecr"] if v["ecr"] in ("ECR", "ECNR") else None, "profession": v["profession"] or None,
+          "referrer_id": int(v["referrer_id"]) if v["referrer_id"].isdigit() else None,
+          "whatsapp_consent": bool(v["whatsapp_consent"]),
+          "marital_status": v["marital_status"] if v["marital_status"] in ("Married", "Unmarried") else None,
+        }, conn=conn)
+        # ECR ↔ ECNR changed here: running work files get / lose the Emigration stage (no ticket before it for ECR)
+        for file_id, action in sync_emigration(conn, customer_id):
+            audit(user["id"], action, "file", file_id, {"service": "emigration", "reason": f"Passport type set to {v['ecr']}"}, conn=conn)
     if photo:
         execute("INSERT INTO documents (customer_id, kind, path, uploaded_by) VALUES (%s, 'profile_photo', %s, %s)"
                 " ON CONFLICT (customer_id, kind) DO UPDATE SET path = EXCLUDED.path, created_at = now()", (customer_id, photo, user["id"]))

@@ -298,6 +298,7 @@ def _parse(form, mode, sponsor_type=None, has_contract=False):
     if err: e["family_mobile"] = err
     if not re.fullmatch(r"[A-Z0-9]{6,9}", v["passport_no"]): e["passport_no"] = "Enter a valid passport number (e.g. T5812231)."
     if not to_date(v["passport_expiry"]): e["passport_expiry"] = "Enter the passport expiry date."
+    if v["ecr"] not in ("ECR", "ECNR"): e["ecr"] = "Choose ECR or ECNR – see the passport's last page."
     if v["pin"] and not re.fullmatch(r"\d{6}", v["pin"]): e["pin"] = "PIN is 6 digits."
     if v["visa_type"] not in dict((t, 1) for t, _l, _h in VISA_TYPES): e["visa_type"] = "Choose a visa type."
     if v["referrer_id"] == "new" and not v["ref_name"]: e["ref_name"] = "Enter the reference person's name."
@@ -669,9 +670,12 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
         "tickets": tickets, "t": totals, "pays": pays, "toast_msg": toast_msg, "toast": toast, "SERVICES": SERVICES,
         "ticket_blocked": ticket_block(file_id),
         "couriers": fetch_all("SELECT id, name FROM parties WHERE kind = 'courier' AND is_active ORDER BY name LIMIT 30"),
+        "ecnr_point": f["visa_type"] == "work" and c["ecr"] == "ECNR" and not any(s["service"] == "emigration" for s in services),
         "done_count": sum(1 for s in services if s["status"] == "done") + 1 + (1 if f["visa_id"] else 0)
-                      + (1 if f["status"] == "departed" else 0),
-        "total_count": len([s for s in services if s["status"] != "cancelled"]) + 3,
+                      + (1 if f["status"] == "departed" else 0)
+                      + (1 if f["visa_type"] == "work" and c["ecr"] == "ECNR" and not any(s["service"] == "emigration" for s in services) else 0),
+        "total_count": len([s for s in services if s["status"] != "cancelled"]) + 3
+                       + (1 if f["visa_type"] == "work" and c["ecr"] == "ECNR" and not any(s["service"] == "emigration" for s in services) else 0),
         "active": "files",
     }
 

@@ -75,7 +75,7 @@ SERVICES = {
         "needs": ["medical", "skill_test", "mofa", "vfs"],
     },
     "contract": {
-        "label": "Employment contract", "note": "Agreement through the agency", "color": "bg-brand-navy",
+        "label": "Agreement", "note": "Agreement through the agency – company sponsor only", "color": "bg-brand-navy",
         "fields": [("agency", "Agency", AGENCIES, ""), ("date", "Date", "date", ""), ("cost", "Charge (₹)", "number", "")],
         "required": ["agency", "date"],
     },
@@ -120,7 +120,7 @@ DOCUMENTS = {
 
 def auto_services(visa_type, ecr, ticked, sponsor_type=None, has_contract=False):
     """Work visa: Visa stamping always follows VFS, an ECR passport needs Emigration before the ticket, and the
-    employment contract (agreement) is only for a company sponsor – added once a company visa is attached.
+    agreement (contract stage) is only for a company sponsor – added once a company visa is attached.
     No visa yet (sponsor not known): a contract stage the file already has stays; a new file gets none."""
     keep = visa_type == "work" and (sponsor_type == "Company" or (sponsor_type is None and has_contract))
     out = [s for s in ticked if s != "contract" or keep]
@@ -163,6 +163,27 @@ def sync_contract(conn, file_id, user_id):
                         WHERE file_id = %s AND kind IN ('service_charge', 'cost', 'ticket')) WHERE id = %s""", (file_id, file_id))
         return "removed"
     return None
+
+
+def sync_emigration(conn, customer_id):
+    """The customer's passport type changed (ECR / ECNR): running work files follow – ECR gets the Emigration stage
+    (no ticket before it), ECNR loses an Emigration stage nothing was done on. Returns the files changed."""
+    changed = []
+    for f in conn.execute("""SELECT f.id, c.ecr,
+                                    (SELECT s.id FROM file_services s WHERE s.file_id = f.id AND s.service = 'emigration') AS sid,
+                                    (SELECT s.status FROM file_services s WHERE s.file_id = f.id AND s.service = 'emigration') AS st
+                             FROM files f JOIN customers c ON c.id = f.customer_id
+                             WHERE f.customer_id = %s AND f.status = 'active' AND f.visa_type = 'work' LIMIT 20""", (customer_id,)).fetchall():
+        if f["ecr"] == "ECR" and not f["sid"]:
+            insert("file_services", {"file_id": f["id"], "service": "emigration", "sort_order": ORDER.index("emigration") + 1}, conn=conn)
+            changed.append((f["id"], "add_service"))
+        elif f["ecr"] == "ECNR" and f["sid"] and f["st"] == "pending":
+            conn.execute("DELETE FROM charges WHERE file_service_id = %s", (f["sid"],))
+            conn.execute("DELETE FROM file_services WHERE id = %s", (f["sid"],))
+            changed.append((f["id"], "remove_service"))
+        if changed and changed[-1][0] == f["id"]:
+            refresh_file_stage(conn, f["id"])
+    return changed
 
 
 def ticket_block(file_id):

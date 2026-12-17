@@ -1,7 +1,8 @@
 {# App navigation. Laptop (≥1024px): fixed left sidebar with grouped sections + top bar with search.
    Phone / tablet: compact top bar with search, bottom tab bar (5 items) and a "More" drawer.
    Badges: WhatsApp messages to send and new website enquiries (nav_counts – one small query). #}
-{% set counts = nav_counts() if user else {"to_send": 0, "enquiries": 0} %}
+{# a page that already counted them (the dashboard) passes nav_counts_ready – no second query #}
+{% set counts = nav_counts_ready if nav_counts_ready is defined else (nav_counts() if user else {"to_send": 0, "enquiries": 0}) %}
 {% set groups = [
   ("Work", [
     ("dashboard", "/app", "Dashboard", "home", 0),

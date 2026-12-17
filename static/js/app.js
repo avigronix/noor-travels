@@ -92,7 +92,7 @@ document.addEventListener("visibilitychange", () => {
 // ---------- registration / edit form (FR-2.2 – 2.8, FR-14.1) ----------
 const ALL_PROCESS = ["medical", "skill_test", "mofa", "vfs", "stamping", "contract", "emigration", "ticket"];
 const LABELS = { medical: "GAMCA Medical", skill_test: "Skill Test", mofa: "MOFA", vfs: "VFS Appointment", stamping: "Visa stamping",
-  contract: "Employment contract", emigration: "Emigration", ticket: "Ticket", umrah: "Umrah package", family: "Family visit details" };
+  contract: "Agreement", emigration: "Emigration", ticket: "Ticket", umrah: "Umrah package", family: "Family visit details" };
 let undoState = null, undoTimer = null;
 
 function regForm(el) { return el && el.closest("[data-reg-form]"); }
@@ -108,11 +108,11 @@ function sectionHasData(sec) {
 function refreshSections(form) {
   const all = $("[data-all-process]", form).checked;
   const type = ($("[data-visa-type]:checked", form) || {}).value;
-  const ecr = ($("[data-ecr]", form) || {}).value;
+  const ecr = ($("[data-ecr]:checked", form) || $("select[data-ecr]", form) || {}).value;
   const on = new Set();
   $$("[data-svc]", form).forEach((b) => { if (b.checked) on.add(b.dataset.svc); });
   if (all) ["stamping", "emigration"].forEach((k) => on.add(k));
-  // employment contract: only for a company sponsor (known once the visa is attached) – common/stages.py auto_services
+  // agreement (contract): only for a company sponsor (known once the visa is attached) – common/stages.py auto_services
   // ("keep": no visa yet and the file already has the stage – it stays until the sponsor is known)
   if (type === "work" && (form.dataset.sponsor === "Company" || form.dataset.sponsor === "keep")) on.add("contract"); else on.delete("contract");
   if (ecr !== "ECR") on.delete("emigration");
@@ -499,6 +499,15 @@ document.addEventListener("change", async (e) => {
     }
   }
   buttons.forEach((b) => (b.disabled = false));
+});
+
+// ---------- simple tabs that switch in the page (dashboard Today / Tomorrow – both lists are already loaded) ----------
+document.addEventListener("click", (e) => {
+  const tab = e.target.closest("[data-tabs] [data-tab]");
+  if (!tab) return;
+  const box = tab.closest("section") || document;
+  $$("[data-tabs] [data-tab]", box).forEach((t) => t.setAttribute("aria-selected", t === tab ? "true" : "false"));
+  $$("[data-tab-panel]", box).forEach((p) => { p.hidden = p.dataset.tabPanel !== tab.dataset.tab; });
 });
 
 // ---------- registration: Visa card (work visa only), "+ New visa" shows its boxes ----------

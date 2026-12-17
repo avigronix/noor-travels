@@ -80,7 +80,20 @@
       <div id="lookup" class="sm:col-span-2 lg:col-span-3 empty:hidden">{% if edit %}<p class="text-sm text-slate-500">Linked to customer profile – <a class="text-brand-blue" href="/app/customers/{{ c.id }}">open profile</a></p>{% endif %}</div>
       {{ input("passport_issue", "Passport issue date", c.passport_issue, type="date") }}
       {{ input("passport_place", "Place of issue", c.passport_place, placeholder="e.g. Lucknow") }}
-      {{ select("ecr", "Passport type", ["ECNR", "ECR"], c.ecr or 'ECR', required=true, attrs='data-ecr') }}
+      {# Passport type – asked every time (last page of the passport): ECR needs Emigration before any ticket #}
+      <fieldset class="sm:col-span-2 lg:col-span-3">
+        <legend class="text-sm font-medium text-slate-700 mb-1">Passport type <span class="text-brand-red">*</span>
+          <span class="font-normal text-slate-500">– see the passport's last page ("Emigration Check Required")</span></legend>
+        <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {% for val, title, hint in [("ECR", "ECR", "Emigration needed – no ticket before it"), ("ECNR", "ECNR", "No emigration needed")] %}
+          <label class="flex items-center gap-3 min-h-14 px-3 py-2 rounded-xl border cursor-pointer has-[:checked]:border-2 {{ 'has-[:checked]:border-brand-red has-[:checked]:bg-red-50' if val == 'ECR' else 'has-[:checked]:border-green-600 has-[:checked]:bg-green-50' }} {{ 'border-red-400' if e.ecr else 'border-slate-300' }}">
+            <input type="radio" name="ecr" value="{{ val }}" {{ 'checked' if c.ecr == val }} required data-ecr class="w-5 h-5 {{ 'accent-brand-red' if val == 'ECR' else 'accent-green-600' }}">
+            <span class="flex flex-col"><span class="font-semibold">{{ title }}</span><span class="text-xs text-slate-500">{{ hint }}</span></span>
+          </label>
+          {% endfor %}
+        </div>
+        {% if e.ecr %}<p class="mt-1 text-xs font-medium text-red-700">{{ e.ecr }}</p>{% endif %}
+      </fieldset>
       {{ input("address", "Address (village, post)", c.address, placeholder="Vill. …, Post …") }}
       {{ input("pin", "PIN", c.pin, e.pin, attrs='inputmode="numeric" maxlength="6" data-pin', hint="District and state fill in from the PIN") }}
       {{ input("district", "District", c.district) }}
@@ -141,7 +154,7 @@
         {% endfor %}
       </div>
       {% for s in locked %}<input type="hidden" name="locked_svc" value="{{ s }}">{% endfor %}
-      <p class="mt-2 text-xs text-slate-500">Work visa: Visa stamping is added after VFS, and Emigration for an ECR passport (no ticket before it). The employment contract is added when a company visa is attached. Untick a service to remove its section.</p>
+      <p class="mt-2 text-xs text-slate-500">Work visa: Visa stamping is added after VFS, and Emigration for an ECR passport (no ticket before it). The Agreement is added when a company visa is attached. Untick a service to remove its section.</p>
     </fieldset>
     <div data-undo-bar hidden role="status" class="mt-3 flex items-center justify-between gap-3 rounded-xl bg-brand-navy px-4 py-2 text-sm text-white">
       <span data-undo-text></span><button type="button" data-undo class="min-h-11 px-3 font-semibold text-brand-orange">Undo</button>
@@ -168,7 +181,7 @@
                attrs='hx-get="/app/visas/hijri" hx-trigger="input changed delay:400ms, change" hx-target="#reg-hijri-out"') }}
       <div id="reg-hijri-out">{% with g=None, typed=False %}{% include "visas/_hijri.html" %}{% endwith %}</div>
       {{ input("visa_profession", "Profession on the visa", nv.profession, e.visa_profession, placeholder="e.g. House Driver") }}
-      <p class="sm:col-span-2 lg:col-span-3 text-xs text-slate-500">Sponsor type decides the employment contract stage (company only). Add the visa photo / PDF on the visa page after saving.</p>
+      <p class="sm:col-span-2 lg:col-span-3 text-xs text-slate-500">Sponsor type decides the Agreement stage (company only). Add the visa photo / PDF on the visa page after saving.</p>
     </div>
   </section>
 

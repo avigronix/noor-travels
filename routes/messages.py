@@ -9,7 +9,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 
 from common.auth import require_role, require_user
-from common.db import audit, execute, fetch_all, fetch_one, paginate, transaction
+from common.db import audit, fetch_all, fetch_one, paginate, transaction
 from common.messages import IST, _Blank, queue_message
 from common.stages import DOCUMENTS, SERVICES
 from common.web import form_data, pager, render
