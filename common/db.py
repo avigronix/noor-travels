@@ -8,6 +8,7 @@ Rows come back as plain dicts. Always pass values through `params`
 """
 import math
 import os
+import time
 from contextlib import contextmanager
 
 from dotenv import load_dotenv
@@ -17,13 +18,19 @@ from psycopg_pool import ConnectionPool
 
 load_dotenv()
 
+# The office works in India time; the shared VPS clock is Europe/Berlin. "Today" must be the Indian day both in
+# Python (date.today(), receipts, reminders) and in SQL (current_date, ::date) – whatever the server is set to.
+APP_TZ = "Asia/Kolkata"
+os.environ["TZ"] = APP_TZ
+time.tzset()
+
 MAX_PER_PAGE = 100
 
 pool = ConnectionPool(
     conninfo=os.environ["DATABASE_URL"],
     min_size=int(os.getenv("DB_POOL_MIN", "1")),
     max_size=int(os.getenv("DB_POOL_MAX", "10")),
-    kwargs={"row_factory": dict_row},
+    kwargs={"row_factory": dict_row, "options": f"-c timezone={APP_TZ}"},
     timeout=10,  # wait at most 10s for a free connection instead of hanging
     open=False,  # opened in main.py lifespan
 )
