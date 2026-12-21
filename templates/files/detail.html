@@ -19,7 +19,7 @@
       <div class="mt-2 flex flex-wrap gap-1.5">
         {{ pill(f.country) }}{% if c.profession %}{{ pill(c.profession) }}{% endif %}{% if c.ecr %}{{ pill(c.ecr, 'amber' if c.ecr == 'ECR' else 'slate') }}{% endif %}
         {{ pill(f.visa_type | title ~ ' visa', 'blue') }}{% if c.ref_name %}{{ pill('Ref: ' ~ c.ref_name) }}{% endif %}
-        {{ stage_pill(f.current_stage) }}
+        {% if f.status == 'active' %}{{ stage_pill(f.current_stage) }}{% endif %}
         {% if f.status != 'active' %}{{ pill(f.status | title, 'red' if f.status == 'cancelled' else 'green') }}{% endif %}
       </div>
     </div>

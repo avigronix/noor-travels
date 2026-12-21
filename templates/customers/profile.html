@@ -22,6 +22,10 @@
     <a href="/app/customers/{{ c.id }}/edit" class="h-11 inline-flex items-center gap-2 px-4 rounded-xl border border-slate-300 bg-white text-sm font-semibold">{{ icon('edit', 'icon-sm') }} Edit details</a>
     <a href="/app/files/new?customer_id={{ c.id }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-red text-white text-sm font-semibold">New visa file</a>
     <a href="/app/tickets/new?customer_id={{ c.id }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-blue text-white text-sm font-semibold">New ticket</a>
+    {% if dues %}
+    {# one thing to pay → straight to the payment form; several → the list in the Payments card #}
+    <a href="{{ dues[0].href if dues | length == 1 else '#payments' }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold">Record payment</a>
+    {% endif %}
     {% endif %}
     <a href="{{ wa_link(c.mobile, '') }}" target="_blank" rel="noopener" class="h-11 inline-flex items-center px-4 rounded-lg bg-green-600 text-white text-sm font-semibold">WhatsApp</a>
   </div>
@@ -72,8 +76,18 @@
       {% else %}<p class="px-4 pb-4 text-sm text-slate-500">No tickets yet.</p>{% endfor %}
     </section>
     <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-      <section class="card p-4">
+      <section id="payments" class="card p-4 scroll-mt-24">
         <h2 class="font-semibold mb-2">Payments</h2>
+        {% if dues and user.role != 'accountant' %}
+        <div class="mb-3 flex flex-col gap-2">
+          {% for d in dues %}
+          <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+            <span class="text-sm"><span class="font-semibold">{{ d.label }}</span> · balance <span class="font-semibold text-brand-red">{{ d.balance | inr }}</span></span>
+            <a href="{{ d.href }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-sm font-semibold">Record payment</a>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
         {% for p in payments %}
         <div class="flex justify-between gap-2 py-2 border-t border-slate-100 text-sm">
           <span>{{ p.paid_on | dmy }} · {{ '#' ~ p.serial_no if p.serial_no else 'T-' ~ p.ticket_no }} · {{ p.mode | upper }}{% if p.kind in ('refund', 'reversal') %} · {{ p.kind }}{% endif %}</span>

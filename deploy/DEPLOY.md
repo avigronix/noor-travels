@@ -95,6 +95,6 @@ Never edit a migration that has already run – add a new numbered file.
 
 ```bash
 journalctl -u noor-travels -f                 # app
-tail -f /var/www/noor-travels/logs/jobs.log       # reminders
+pm2 logs noor-travels --lines 200 | grep jobs      # reminders (run inside the app every 30 min)
 tail -f /var/log/nginx/noor-travels.error.log
 ```

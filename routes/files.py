@@ -14,11 +14,12 @@ from psycopg.types.json import Jsonb
 
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, stream, transaction, update
-from common.messages import queue_message
+from common.messages import IST, queue_message
 from common.money import FILE_BALANCE_SQL, SC_PART_FOR, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
-                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of, series_of, SERIES_KEY)
+                           refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of, series_of, SERIES_KEY,
+                           OFFICE_PLACES, auto_update_file, depart_file)
 from common.phones import join_mobile
 from common.uploads import photo_from_form
 from common.visas import attach_visa, check_new_visa, save_new_visa, visa_taken_by
@@ -200,7 +201,16 @@ def _form_context(request, mode, f=None, c=None, services=None, data=None, locke
     visa_type = (values or {}).get("visa_type") or (f or {}).get("visa_type") or "work"
     defaults = {vt: default_services(vt) for vt, _l, _h in VISA_TYPES}
     costs = default_costs("work")
+    # "How did the money come": Cash, or UPI / bank transfer into each bank account – value "mode:account id"
+    banks = fetch_all("SELECT id, name, is_cash FROM bank_accounts WHERE is_active ORDER BY is_cash DESC, id LIMIT 10")
+    pay_opts = []
+    for b in banks:
+        short = b["name"].split(",")[0].replace(" Bank", "").strip()
+        pay_opts += [(f"cash:{b['id']}", "Cash")] if b["is_cash"] else \
+                    [(f"upi:{b['id']}", f"UPI – {short}"), (f"bank:{b['id']}", f"Bank transfer – {short}")]
     return {
+        "pay_opts": pay_opts,
+        "money_now": file_totals(f["id"]) if f and f.get("id") else None,
         "mode": mode, "f": f or {}, "c": c or {}, "v": values or {}, "errors": errors or {},
         "warnings": warnings or [], "visa_type": visa_type,
         "sponsor_type": sponsor_type_of(f["id"]) if f and f.get("id") else None,
@@ -215,7 +225,6 @@ def _form_context(request, mode, f=None, c=None, services=None, data=None, locke
         "ALL_PROCESS": ALL_PROCESS, "VISA_TYPES": VISA_TYPES, "defaults_json": json.dumps(defaults),
         "SERVICE_CHARGE_PARTS": SERVICE_CHARGE_PARTS, "SC_PART_FOR": SC_PART_FOR, "VISA_CITIES": VISA_CITIES, "FILE_AGENCIES": FILE_AGENCIES,
         "referrers": fetch_all("SELECT id, name, mobile, place FROM referrers ORDER BY name LIMIT 300"),
-        "banks": fetch_all("SELECT id, name FROM bank_accounts WHERE is_active ORDER BY id LIMIT 10"),
         "staff": fetch_all("SELECT id, name FROM users WHERE is_active AND role <> 'accountant' ORDER BY name LIMIT 50"),
         "states": STATES, "countries": COUNTRIES,
         "next_serial": setting("next_file_serial"), "next_ticket": setting("next_ticket_no"), "gst_rate": float(setting("gst_rate", "18") or 0),
@@ -268,7 +277,7 @@ def _parse(form, mode, sponsor_type=None, has_contract=False):
     v = {k: g(k) for k in ("name", "father_name", "dob", "mobile", "family_mobile", "address", "district", "state",
                            "pin", "passport_no", "passport_issue", "passport_expiry", "passport_place", "ecr",
                            "profession", "referrer_id", "ref_name", "ref_mobile", "ref_place", "visa_type", "country",
-                           "expected_travel", "assigned_to", "service_charge", "advance", "bank_account_id", "mode_pay",
+                           "expected_travel", "assigned_to", "service_charge", "advance", "pay_via", "paid_by",
                            "pay_ref", "customer_id", "enquiry_id", "policy", "consent", "serial_no", "marital_status",
                            "visa_city", "agency")}
     # visa (work visa): one already entered ("12"), a new one typed here ("new"), or none yet ("")
@@ -306,9 +315,12 @@ def _parse(form, mode, sponsor_type=None, has_contract=False):
     if v["visa_type"] == "work" and v["visa_pick"] == "new":
         for k, msg in check_new_visa(v["nv"]).items():
             e["visa_profession" if k == "profession" else k] = msg
+    # money received now: "cash:3" / "upi:1" / "bank:2" = how it came + the account it went into
     adv = num(v["advance"])
-    if adv < 0: e["advance"] = "Advance cannot be negative."
-    if adv > 0 and not v["bank_account_id"].isdigit(): e["bank_account_id"] = "Choose where the advance was received."
+    how, _, acc = v["pay_via"].partition(":")
+    v["mode_pay"], v["bank_account_id"] = (how, acc) if how in ("cash", "upi", "bank") and acc.isdigit() else ("", "")
+    if adv < 0: e["advance"] = "The amount cannot be negative."
+    if adv > 0 and not v["bank_account_id"]: e["pay_via"] = "Choose how the money came – Cash, UPI or bank."
 
     # services: ticked checkboxes + All Process extras + the section tied to the visa type (FR-2.2)
     ticked = [s for s in form.getlist("svc") if s in SERVICES]
@@ -395,12 +407,13 @@ def _receipt_link(pay):
     return public_receipt_url(pay["id"])
 
 
-def _record_advance(conn, f, cust, amount, v, user):
+def _record_advance(conn, f, cust, amount, v, user, note="Advance at registration"):
     pay = insert("payments", {
         "direction": "in", "kind": "payment", "file_id": f["id"], "customer_id": cust["id"],
         "bank_account_id": int(v["bank_account_id"]), "amount": amount,
         "mode": v["mode_pay"] if v["mode_pay"] in ("cash", "upi", "bank", "cheque", "dd") else "bank",
-        "ref_no": v["pay_ref"] or None, "receipt_no": next_receipt_no(conn), "note": "Advance at registration",
+        "ref_no": v["pay_ref"] or None, "receipt_no": next_receipt_no(conn), "note": note,
+        "paid_by": v["paid_by"][:120] or None,
         "for_service_charge": True, "created_by": user["id"],
     }, conn=conn)
     audit(user["id"], "payment", "file", f["id"], {"payment_id": pay["id"], "amount": amount}, conn=conn)
@@ -452,7 +465,14 @@ def _sync_services(conn, f, cust, services, locked, user):
     for svc, data in services.items():
         fs = existing.get(svc)
         if fs and svc in locked:
-            continue                                  # done stage – data only changes through the detail page
+            # done stage – its details change only on the detail page; the price stays editable here (owner, Dec 2026)
+            if "cost" in data and str((fs["data"] or {}).get("cost", "")) != data["cost"]:
+                price = {k: data[k] for k in ("cost", "sell") if k in data}
+                conn.execute("UPDATE file_services SET data = data || %s, cost = %s, updated_at = now() WHERE id = %s",
+                             (Jsonb(price), num(data["cost"], None), fs["id"]))
+                audit(user["id"], "price", "file", f["id"], {"service": svc, "cost": [(fs["data"] or {}).get("cost"), data["cost"]]}, conn=conn)
+            services[svc] = {**(fs["data"] or {}), **{k: data[k] for k in ("cost", "sell") if k in data}}
+            continue
         if fs:
             data = {**(fs["data"] or {}), **data}      # fields not on the form keep their saved value
             services[svc] = data
@@ -601,12 +621,22 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
                          (cust["id"], photo, user["id"]))
         refresh_file_stage(conn, file_id)
         audit(user["id"], "update", "file", file_id, {"services": list(services)}, conn=conn)
-    return RedirectResponse(f"/app/files/{file_id}?saved=1", status_code=303)
+        msg = None
+        adv = num(v["advance"])
+        if adv > 0:                      # "Payment received" typed on the edit form → a payment with its receipt
+            pay = _record_advance(conn, f, cust, adv, v, user, note="Payment")
+            totals = file_totals(file_id, conn=conn)
+            msg = queue_message(conn, "payment_received", cust["id"], file_id=file_id, amount=adv,
+                                date=date.today().strftime("%d %b %Y"), balance=totals["balance"],
+                                receipt_link=_receipt_link(pay))
+    return RedirectResponse(f"/app/files/{file_id}?saved=1" + (f"&msg={msg['id']}" if msg else ""), status_code=303)
 
 
 # ---------------------------------------------------------------- detail (FR-4.x, 6.x)
 
 def _detail_context(file_id, user, msg_id=None, toast=None):
+    with transaction() as conn:          # passport place and Departed follow the dates already entered
+        auto = auto_update_file(conn, file_id)
     f = fetch_one("""
         SELECT f.*, u.name AS staff_name, v.visa_no, v.visa_date_hijri, v.visa_date, v.profession AS visa_profession,
                v.photo_path AS visa_photo, s.name AS sponsor_name, s.sponsor_no
@@ -669,6 +699,9 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
         "f": f, "c": c, "services": services, "courier": courier, "messages": messages, "log": log,
         "tickets": tickets, "t": totals, "pays": pays, "toast_msg": toast_msg, "toast": toast, "SERVICES": SERVICES,
         "ticket_blocked": ticket_block(file_id),
+        "pp_since": auto.get("since"),
+        "flight_text": (auto["flight_at"].astimezone(IST).strftime("%d %b %Y, %I:%M %p") if auto.get("exact")
+                        else auto["flight_at"].strftime("%d %b %Y")) if auto.get("flight_at") else None,
         "couriers": fetch_all("SELECT id, name FROM parties WHERE kind = 'courier' AND is_active ORDER BY name LIMIT 30"),
         "ecnr_point": f["visa_type"] == "work" and c["ecr"] == "ECNR" and not any(s["service"] == "emigration" for s in services),
         "done_count": sum(1 for s in services if s["status"] == "done") + 1 + (1 if f["visa_id"] else 0)
@@ -906,7 +939,7 @@ def _after_courier(conn, f, m, user):
     """Update 'where is the passport now' (FR-6.2) and the PPT-R stamp (FR-4.8); queue the message."""
     if m["item"] != "passport":
         return None
-    at_office = m["to_place"].lower() in ("office", "kasia office", "office, kasia")
+    at_office = m["to_place"].lower() in OFFICE_PLACES
     if m["received_on"]:
         location = "Office" if at_office else m["to_place"]
     else:
@@ -961,10 +994,7 @@ def mark_departed(file_id: int, request: Request, form=Depends(form_data), user=
         resp.headers["HX-Reswap"] = "innerHTML"
         return resp
     with transaction() as conn:
-        conn.execute("UPDATE files SET status = 'departed', updated_at = now() WHERE id = %s AND status = 'active'", (file_id,))
-        conn.execute("UPDATE ticket_bookings SET status = 'travelled', updated_at = now() WHERE file_id = %s"
-                     " AND status = 'booked' AND travel_date <= current_date", (file_id,))
-        refresh_file_stage(conn, file_id)
+        depart_file(conn, file_id)
         audit(user["id"], "departed", "file", file_id,
               {"forced": bool(blockers), "still_open": blockers, "reason": reason} if blockers else {}, conn=conn)
     return _stages_response(request, file_id, user, toast="Marked departed" + (" (owner, stages still open)" if blockers else ""))

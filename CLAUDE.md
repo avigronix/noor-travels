@@ -24,7 +24,7 @@ spacing, wording and states into Jinja + Tailwind. They are design markup, not c
 ```
 main.py              app, middleware, error handlers, router include
 migrate.py           apply migrations/*.sql, create-owner
-jobs.py              cron reminders (idempotent)
+jobs.py              background jobs (idempotent): reminders, passport place, auto-departed – run by the app every 30 min
 deploy/              systemd, nginx, backup, crontab, DEPLOY.md
 .env / .env.example
 common/
@@ -114,7 +114,7 @@ uvicorn main:app --reload --port 8030
 ./tailwindcss -i static/css/input.css -o static/css/app.css --watch
 python migrate.py                # apply new migrations
 python migrate.py create-owner
-python jobs.py                   # reminders into the To-send list (cron every 30 min)
+python jobs.py                   # one round by hand (the app runs it every 30 min itself; RUN_JOBS in .env)
 python -m common.hijri           # Hijri → Gregorian self-check
 python -m py_compile main.py jobs.py common/*.py routes/*.py   # quick check
 ```

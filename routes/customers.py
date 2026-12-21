@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse
 
 from common.auth import require_role, require_user
 from common.db import audit, execute, fetch_all, fetch_one, paginate, transaction, update
-from common.money import customer_totals
+from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL, customer_totals
 from common.phones import join_mobile
 from common.stages import STATES, sync_emigration, to_date
 from common.uploads import photo_from_form
@@ -75,12 +75,14 @@ def customer_profile(customer_id: int, request: Request, user=Depends(require_us
     recent = [i for i in request.session.get("recent_customers", []) if i != customer_id]
     request.session["recent_customers"] = ([customer_id] + recent)[:5]        # FR-18.4
 
-    files = fetch_all("""
-        SELECT id, serial_no, visa_type, country, status, current_stage, created_at
-        FROM files WHERE customer_id = %s ORDER BY created_at DESC LIMIT 50
+    files = fetch_all(f"""
+        SELECT f.id, f.serial_no, f.visa_type, f.country, f.status, f.current_stage, f.created_at, {FILE_BALANCE_SQL} AS balance
+        FROM files f WHERE f.customer_id = %s ORDER BY f.created_at DESC LIMIT 50
     """, (customer_id,))
-    tickets = fetch_all("""
-        SELECT t.id, t.ticket_no, t.airline, t.pnr, t.travel_date, t.status, t.selling_price, t.file_id
+    # a ticket inside a visa file is paid on that file, so only ticket-desk tickets carry their own balance
+    tickets = fetch_all(f"""
+        SELECT t.id, t.ticket_no, t.airline, t.pnr, t.travel_date, t.status, t.selling_price, t.file_id,
+               CASE WHEN t.file_id IS NULL THEN {BOOKING_BALANCE_SQL} END AS balance
         FROM ticket_bookings t WHERE t.customer_id = %(id)s
            OR EXISTS (SELECT 1 FROM ticket_passengers tp WHERE tp.booking_id = t.id AND tp.customer_id = %(id)s)
         ORDER BY t.created_at DESC LIMIT 50
@@ -101,8 +103,13 @@ def customer_profile(customer_id: int, request: Request, user=Depends(require_us
         SELECT 'visa', v.photo_path FROM files f JOIN visas v ON v.id = f.visa_id WHERE f.customer_id = %(id)s AND v.photo_path IS NOT NULL
         LIMIT 10
     """, {"id": customer_id})
+    # what is still to be paid, one line each – the "Record payment" buttons (FR-14.2)
+    dues = [{"label": f"File #{f['serial_no']}", "balance": f["balance"], "href": f"/app/payments/new?file_id={f['id']}"}
+            for f in files if f["status"] != "cancelled" and f["balance"] > 0] + \
+           [{"label": f"Ticket T-{t['ticket_no']}", "balance": t["balance"], "href": f"/app/payments/new?booking_id={t['id']}"}
+            for t in tickets if t["balance"] is not None and t["status"] != "cancelled" and t["balance"] > 0]
     return render(request, "customers/profile.html", {
-        "c": customer, "files": files, "tickets": tickets, "money": money, "payments": payments,
+        "dues": dues, "c": customer, "files": files, "tickets": tickets, "money": money, "payments": payments,
         "messages": messages, "photos": photos, "active": "customers",
     })
 

@@ -127,6 +127,8 @@
         {% endif %}</div>
       {% if f.status == 'active' and still_open %}
       <p class="text-sm text-amber-700">Waits for {{ still_open | join(', ') }}</p>
+      {% elif f.status == 'active' and flight_text %}
+      <p class="text-sm text-slate-500">Flight {{ flight_text }} – marked departed by itself once the flight has left</p>
       {% elif f.status == 'departed' and still_open %}
       <p class="text-sm text-red-700">Departed while {{ still_open | join(', ') }} {{ 'was' if still_open | length == 1 else 'were' }} still open</p>
       {% else %}

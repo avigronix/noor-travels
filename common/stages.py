@@ -3,10 +3,10 @@
 Used by routes/files.py (form, detail, mark done), appointments, dashboard, portal and messages.
 Field tuples: (key, label, type or list of options, placeholder). SRS 5.3 + docs/design/NewFile.dc.html.
 """
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 
 from common.airports import airport_code
-from common.db import fetch_all, fetch_one, insert
+from common.db import audit, fetch_all, fetch_one, insert
 
 CITIES = ["", "Lucknow", "Patna", "Delhi", "Mumbai", "Ranchi", "Other"]
 # States offered on customer forms (a PIN lookup adds any other state to the list in the browser)
@@ -343,3 +343,91 @@ def take_file_serial(conn, wanted=None, series="file"):
     return n
 
 
+
+
+# ---------------------------------------------------------------- automatic passport place + departed (Dec 2026)
+
+OFFICE_PLACES = ("office", "kasia office", "office, kasia")
+PASSPORT_BACK_DAYS = 7          # the agency sends the stamped passport back about a week after "Visa done"
+
+# When the flight leaves: the first leg of a booked ticket. A leg saved without a time (midnight) counts as
+# leaving at the end of that day, so the file is not closed in the morning of the travel day.
+FLIGHT_SQL = """
+    SELECT x.*, x.leaves_at <= now() AS gone FROM (
+    SELECT min(CASE WHEN l.depart_at IS NULL THEN (t.travel_date + 1)::timestamp AT TIME ZONE 'Asia/Kolkata'
+                    WHEN (l.depart_at AT TIME ZONE 'Asia/Kolkata')::time = '00:00' THEN l.depart_at + interval '1 day'
+                    ELSE l.depart_at END) AS leaves_at,
+           min(coalesce((l.depart_at AT TIME ZONE 'Asia/Kolkata')::date, t.travel_date)) AS leaves_on,
+           min(l.depart_at) FILTER (WHERE (l.depart_at AT TIME ZONE 'Asia/Kolkata')::time <> '00:00') AS exact_at
+    FROM ticket_bookings t LEFT JOIN ticket_legs l ON l.booking_id = t.id AND l.leg_no = 1
+    WHERE t.file_id = %s AND t.status IN ('booked', 'travelled')) x
+"""
+
+
+def depart_file(conn, file_id):
+    """Close a file as departed: its tickets whose date has come become 'travelled'."""
+    conn.execute("UPDATE files SET status = 'departed', updated_at = now() WHERE id = %s AND status = 'active'", (file_id,))
+    conn.execute("UPDATE ticket_bookings SET status = 'travelled', updated_at = now() WHERE file_id = %s"
+                 " AND status = 'booked' AND travel_date <= current_date", (file_id,))
+    refresh_file_stage(conn, file_id)
+
+
+def auto_update_file(conn, file_id, today=None):
+    """Where the passport is, worked out from dates the office already enters (FR-6.2), and Departed after the flight.
+
+    Latest of these wins (a courier entry beats an automatic step on the same day):
+      VFS appointment date          → with the courier for visa stamping
+      courier sent / received       → on the way to … / that place
+      'Visa done' date + 7 days     → back in the office, and the PASSPORT BACK stamp (FR-4.8) –
+                                      only when no courier entry was made after 'Visa done'
+      flight time has passed        → the file is marked departed when every stage is done (never again after the
+                                      owner pressed 'Undo departed'); once departed, the passport is with the customer.
+    Returns {"since", "flight_at", "exact"} for the file page."""
+    today = today or date.today()
+    f = conn.execute("SELECT id, status, visa_id, passport_location, passport_back_on FROM files WHERE id = %s",
+                     (file_id,)).fetchone()
+    if not f or f["status"] == "cancelled":
+        return {}
+    svc = {r["service"]: r["data"] or {} for r in conn.execute(
+        "SELECT service, data FROM file_services WHERE file_id = %s AND status <> 'cancelled' LIMIT 20", (file_id,)).fetchall()}
+    flight = conn.execute(FLIGHT_SQL, (file_id,)).fetchone()
+    gone = bool(flight["gone"])
+
+    events, manual = [], []          # (date, rank, place) – same day: automatic 0 < sent 1 < received 2 < flight 3
+    for m in conn.execute("SELECT to_place, sent_on, received_on FROM courier_movements WHERE file_id = %s"
+                          " AND item = 'passport' ORDER BY id LIMIT 100", (file_id,)).fetchall():
+        manual.append((m["sent_on"], 1, f"On the way to {m['to_place']}"))
+        if m["received_on"]:
+            manual.append((m["received_on"], 2, "Office" if m["to_place"].lower() in OFFICE_PLACES else m["to_place"]))
+    events += [e for e in manual if e[0] <= today]
+    vfs_on = to_date(svc.get("vfs", {}).get("date"))
+    if vfs_on and vfs_on <= today:
+        agency = svc.get("stamping", {}).get("agency")
+        events.append((vfs_on, 0, "With the courier for visa stamping" + (f" ({agency})" if agency else "")))
+    done_on = to_date(svc.get("stamping", {}).get("done"))
+    back_on = done_on + timedelta(days=PASSPORT_BACK_DAYS) if done_on else None
+    auto_back = bool(back_on and back_on <= today and not any(d > done_on for d, _, _ in manual))
+    if auto_back:
+        events.append((back_on, 0, "Office"))
+    # Departed first: the passport is "with the customer" only once the file has really closed as departed
+    status = f["status"]
+    if gone and status == "active" and f["visa_id"]:
+        still_open = conn.execute("SELECT count(*) AS n FROM file_services WHERE file_id = %s"
+                                  " AND status NOT IN ('done', 'cancelled')", (file_id,)).fetchone()["n"]
+        undone = conn.execute("SELECT 1 FROM audit_log WHERE entity = 'file' AND entity_id = %s AND action = 'undo_departed'"
+                              " LIMIT 1", (file_id,)).fetchone()
+        if not still_open and not undone:
+            depart_file(conn, file_id)
+            audit(None, "auto_departed", "file", file_id, {"flight": flight["leaves_at"].isoformat()}, conn=conn)
+            status = "departed"
+    if gone and status == "departed":
+        events.append((flight["leaves_on"], 3, "With the customer (travelled)"))
+
+    since = None
+    if events:
+        since, _, place = max(events, key=lambda e: (e[0], e[1]))
+        if place != f["passport_location"]:
+            conn.execute("UPDATE files SET passport_location = %s, updated_at = now() WHERE id = %s", (place, file_id))
+    if auto_back and not f["passport_back_on"]:
+        conn.execute("UPDATE files SET passport_back_on = %s WHERE id = %s", (back_on, file_id))
+    return {"since": since, "flight_at": flight["exact_at"] or flight["leaves_on"], "exact": bool(flight["exact_at"])}

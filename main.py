@@ -3,6 +3,7 @@
 Run (dev):   uvicorn main:app --reload --port 8030
 Run (prod):  python main.py   (reads HOST/PORT from .env; behind nginx)
 """
+import asyncio
 import os
 from contextlib import asynccontextmanager
 
@@ -19,15 +20,24 @@ from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
 from common.auth import Forbidden, LoginRequired  # noqa: E402
 from common.db import pool  # noqa: E402
 from common.web import is_htmx_partial, render  # noqa: E402
+import jobs  # noqa: E402
 from routes import all_routers  # noqa: E402
 
 IS_PROD = os.getenv("APP_ENV", "dev") == "prod"
 
 
+# Reminders, passport place and auto-departed every 30 min inside the app (jobs.py loop) – one pm2 service.
+# On by default in prod; RUN_JOBS=0 / 1 in .env switches it.
+RUN_JOBS = os.getenv("RUN_JOBS", "1" if IS_PROD else "0") == "1"
+
+
 @asynccontextmanager
 async def lifespan(app):
     pool.open(wait=True)
+    task = asyncio.create_task(jobs.loop()) if RUN_JOBS else None
     yield
+    if task:
+        task.cancel()
     pool.close()
 
 

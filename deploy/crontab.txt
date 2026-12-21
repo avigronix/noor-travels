@@ -4,8 +4,8 @@
 SHELL=/bin/bash
 PATH=/usr/local/bin:/usr/bin:/bin
 
-# WhatsApp reminders into the To-send list (day-before 6 pm, morning-of, balance due, travel day) – idempotent
-*/30 * * * *  cd /var/www/noor-travels && .venv/bin/python jobs.py >> /var/www/noor-travels/logs/jobs.log 2>&1
+# Reminders / passport place / auto-departed (jobs.py) run INSIDE the app every 30 min (main.py, RUN_JOBS) – no cron line.
+# Their output is in the pm2 log:  pm2 logs noor-travels | grep jobs
 
 # Nightly database + photos backup, kept 30 days
 30 2 * * *    /var/www/noor-travels/deploy/backup.sh >> /var/www/noor-travels/logs/backup.log 2>&1
