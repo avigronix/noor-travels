@@ -2,7 +2,11 @@
 {% from "partials/_fields.html" import pill %}
 <section id="file-messages" {% if oob %}hx-swap-oob="true"{% endif %} class="card p-4">
   <div class="flex items-center justify-between mb-2"><h2 class="font-semibold">Messages to candidate</h2>
-    <a href="/app/messages?file_id={{ f.id }}&amp;tab=all" class="text-sm text-brand-blue">All</a></div>
+    <span class="flex items-center gap-3">
+      {% if t is defined and t.balance > 0 and user.role != 'accountant' %}
+      <button type="button" hx-post="/app/files/{{ f.id }}/balance-message" hx-target="#stages" hx-swap="outerHTML"
+              class="h-9 px-2.5 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold">Balance message</button>{% endif %}
+      <a href="/app/messages?file_id={{ f.id }}&amp;tab=all" class="text-sm text-brand-blue">All</a></span></div>
   <ul class="flex flex-col">
     {% for m in messages %}
     <li class="flex items-start justify-between gap-2 py-2 border-t border-slate-100 text-sm">

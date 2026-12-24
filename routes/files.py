@@ -14,7 +14,7 @@ from psycopg.types.json import Jsonb
 
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, stream, transaction, update
-from common.messages import IST, queue_message
+from common.messages import IST, queue_balance_message, queue_message
 from common.money import FILE_BALANCE_SQL, SC_PART_FOR, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
@@ -976,6 +976,17 @@ def departure_blockers(file_id):
     open_rows = fetch_all("SELECT service FROM file_services WHERE file_id = %s AND status NOT IN ('done', 'cancelled')"
                           " ORDER BY sort_order LIMIT 20", (file_id,))
     return (["Visa attached"] if not f["visa_id"] else []) + [SERVICES[r["service"]]["label"] for r in open_rows]
+
+
+@router.post("/{file_id}/balance-message")
+def balance_message(file_id: int, request: Request, user=Depends(WRITE)):
+    """Staff button: a fresh balance message (total / received / balance) to send now on WhatsApp (FR-11.2)."""
+    with transaction() as conn:
+        msg = queue_balance_message(conn, file_id, by_hand=True)
+        if msg:
+            audit(user["id"], "balance_message", "file", file_id, {"message_id": msg["id"]}, conn=conn)
+    return _stages_response(request, file_id, user, msg=msg,
+                            toast="Balance message ready" if msg else "No message made – no balance due, or WhatsApp consent is off")
 
 
 @router.post("/{file_id}/departed")

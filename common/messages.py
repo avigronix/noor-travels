@@ -6,6 +6,7 @@ then Mark sent / Skip. Every trigger in the SRS table calls this from the save t
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+from common.money import file_totals
 from common.web import BUSINESS, inr
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -51,7 +52,7 @@ def queue_message(conn, trigger, customer_id, file_id=None, booking_id=None, due
 
     vals = _Blank(name=cust["name"].split(" ")[0], portal_link=portal_link(conn))
     for k, v in values.items():
-        vals[k] = inr(v) if k in ("amount", "balance") and not isinstance(v, str) else ("" if v is None else v)
+        vals[k] = inr(v) if k in ("amount", "balance", "total", "received") and not isinstance(v, str) else ("" if v is None else v)
     text = body.format_map(vals).strip()
 
     due = outside_quiet_hours(due_at or now_ist(), trigger)
@@ -61,3 +62,43 @@ def queue_message(conn, trigger, customer_id, file_id=None, booking_id=None, due
         ON CONFLICT (dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING
         RETURNING *
     """, (customer_id, file_id, booking_id, trigger, text, due, dedupe_key)).fetchone()
+
+
+def pay_to_text(conn):
+    """How to pay, UPI first (most customers pay by UPI): "UPI 98xxxxxxxx or ICICI Bank, Kasia A/c … IFSC …"."""
+    upi = conn.execute("SELECT value FROM settings WHERE key = 'upi_id'").fetchone()
+    bank = conn.execute("SELECT name, account_no, ifsc FROM bank_accounts WHERE NOT is_cash AND is_active"
+                        " ORDER BY id LIMIT 1").fetchone()
+    parts = [f"UPI {upi['value'].strip()}"] if upi and (upi["value"] or "").strip() else []
+    if bank:
+        parts.append(f"{bank['name']} A/c {bank['account_no']} IFSC {bank['ifsc']}")
+    return " or ".join(parts) or "our office"
+
+
+def queue_balance_message(conn, file_id, now=None, by_hand=False):
+    """Balance message with total / received / balance as they are right now (FR-11.2).
+    Weekly job: at most one per file per week, plus a new one when the amount changed and the old one was not sent.
+    by_hand (staff button): always a fresh one. An unsent message with an old amount is skipped – it would be wrong.
+    The amount is the 4th part of the dedupe key: bal:<file>:<week>:<balance>[:<time>]."""
+    now = now or now_ist()
+    f = conn.execute("SELECT id, serial_no, customer_id FROM files WHERE id = %s", (file_id,)).fetchone()
+    t = file_totals(file_id, conn=conn)
+    amt, prefix = f"{t['balance']:.2f}", f"bal:{file_id}:{now.strftime('%G-W%V')}"
+    conn.execute("""
+        UPDATE messages SET status = 'skipped', done_at = now()
+        WHERE file_id = %s AND trigger = 'balance_due' AND status = 'to_send'
+          AND (%s OR split_part(dedupe_key, ':', 4) IS DISTINCT FROM %s)
+    """, (file_id, by_hand, amt))
+    if t["balance"] <= 0:
+        return None
+    if not by_hand and conn.execute("""
+        SELECT 1 FROM messages WHERE file_id = %s AND trigger = 'balance_due'
+          AND (dedupe_key = %s OR dedupe_key LIKE %s) AND (status = 'sent' OR split_part(dedupe_key, ':', 4) = %s) LIMIT 1
+    """, (file_id, prefix, prefix + ":%", amt)).fetchone():
+        return None
+    pay_to = pay_to_text(conn)
+    return queue_message(conn, "balance_due", f["customer_id"], file_id=file_id,
+                         due_at=now if by_hand else max(now.replace(hour=10, minute=0, second=0, microsecond=0), now),
+                         dedupe_key=f"{prefix}:{amt}" + (f":{int(now.timestamp())}" if by_hand else ""),
+                         file_no=f["serial_no"], total=t["to_collect"], received=t["received"], balance=t["balance"],
+                         pay_to=pay_to, bank=pay_to)

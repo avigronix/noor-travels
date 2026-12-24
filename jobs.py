@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from common.db import pool, transaction  # noqa: E402
-from common.messages import IST, queue_message  # noqa: E402
+from common.messages import IST, queue_balance_message, queue_message  # noqa: E402
 from common.money import FILE_BALANCE_SQL  # noqa: E402
 from common.stages import DOCUMENTS, SERVICES, auto_update_file  # noqa: E402
 
@@ -51,23 +51,16 @@ def appointment_reminders(conn, now):
 
 
 def balance_reminders(conn, now):
-    """Every 7 days while a balance is due on an active file (one per file per ISO week)."""
-    week = now.strftime("%G-W%V")
+    """Every 7 days while a balance is due on an active file (one per file per ISO week, new one if the amount changed)."""
+    # paid up meanwhile → an unsent reminder would ask for money that is not due
+    conn.execute(f"""
+        UPDATE messages m SET status = 'skipped', done_at = now() FROM files f
+        WHERE m.file_id = f.id AND m.trigger = 'balance_due' AND m.status = 'to_send' AND {FILE_BALANCE_SQL} <= 0
+    """)
     rows = conn.execute(f"""
-        SELECT f.id, f.serial_no, f.customer_id, {FILE_BALANCE_SQL} AS balance
-        FROM files f WHERE f.status = 'active' AND {FILE_BALANCE_SQL} > 0
-        ORDER BY f.id LIMIT 2000
+        SELECT f.id FROM files f WHERE f.status = 'active' AND {FILE_BALANCE_SQL} > 0 ORDER BY f.id LIMIT 2000
     """).fetchall()
-    bank = conn.execute("SELECT name, account_no, ifsc FROM bank_accounts WHERE NOT is_cash AND is_active ORDER BY id LIMIT 1").fetchone()
-    upi = conn.execute("SELECT value FROM settings WHERE key = 'upi_id'").fetchone()
-    pay_to = (f"{bank['name']} A/c {bank['account_no']} IFSC {bank['ifsc']}" if bank else "our office") + \
-             (f" or UPI {upi['value']}" if upi and upi["value"] else "")
-    due = now.replace(hour=10, minute=0, second=0, microsecond=0)
-    n = 0
-    for r in rows:
-        n += bool(queue_message(conn, "balance_due", r["customer_id"], file_id=r["id"], due_at=max(due, now),
-                                dedupe_key=f"bal:{r['id']}:{week}", file_no=r["serial_no"], balance=r["balance"], bank=pay_to))
-    return n
+    return sum(bool(queue_balance_message(conn, r["id"], now=now)) for r in rows)
 
 
 def travel_reminders(conn, now):
