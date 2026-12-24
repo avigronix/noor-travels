@@ -13,6 +13,11 @@
   {% if user.role != 'accountant' %}
   <div class="flex flex-wrap gap-2">
     <a href="/app/tickets/{{ b.id }}/edit" class="h-11 inline-flex items-center px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Edit</a>
+    {% if (file_balance if b.file_id else t.balance) > 0 %}
+    <button type="button" hx-post="/app/tickets/{{ b.id }}/balance-message"
+            title="{{ 'Balance of visa file #' ~ b.serial_no ~ ' (this ticket is paid on the file)' if b.file_id else 'Total, received and balance of this ticket' }}"
+            class="h-11 px-4 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 text-red-700 text-sm font-semibold">Balance message</button>
+    {% endif %}
     <a href="/app/payments/new?booking_id={{ b.id }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-red text-white text-sm font-semibold">Record payment</a>
   </div>
   {% endif %}
@@ -20,10 +25,13 @@
 
 {% if toast and toast.status == 'to_send' %}
 <div role="status" class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-green-200 bg-green-50 px-4 py-3">
-  <span class="text-sm font-medium text-green-900">✓ Saved – the flight details message is ready.</span>
+  <span class="text-sm font-medium text-green-900">✓ {{ ('Balance message ready' ~ (' – balance of visa file #' ~ b.serial_no if b.file_id else '') ~ '.') if toast.trigger == 'balance_due' else 'Saved – the flight details message is ready.' }}</span>
   <span class="flex gap-2"><a href="{{ wa_link(b.mobile, toast.body) }}" target="_blank" rel="noopener" data-wa-open="{{ toast.id }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-green-600 text-white text-sm font-semibold">Send on WhatsApp</a>
     <button hx-post="/app/messages/{{ toast.id }}/sent" hx-target="closest div[role=status]" hx-swap="outerHTML" class="h-10 px-3 rounded-lg border border-green-300 bg-white text-sm font-semibold text-green-800">Mark sent</button></span>
 </div>
+{% endif %}
+{% if nomsg %}
+<div role="status" class="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">No message made – no balance due, or the customer has not agreed to WhatsApp messages.</div>
 {% endif %}
 
 <section class="grid gap-3 grid-cols-2 {{ 'lg:grid-cols-5' if user.role == 'owner' else 'lg:grid-cols-3' }} mb-4">

@@ -7,12 +7,12 @@ import re
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import RedirectResponse
+from fastapi.responses import RedirectResponse, Response
 
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, transaction
-from common.messages import IST, queue_message
-from common.money import BOOKING_BALANCE_SQL, booking_totals, next_receipt_no
+from common.messages import IST, queue_balance_message, queue_message
+from common.money import BOOKING_BALANCE_SQL, booking_totals, file_totals, next_receipt_no
 from common.phones import join_mobile
 from common.airports import airline_from_flight, airport_code, clean_flight
 from common.stages import STATES, refresh_file_stage, setting, take_file_serial, ticket_block, to_date, to_time
@@ -317,16 +317,30 @@ def _load(booking_id):
 
 
 @router.get("/{booking_id}")
-def ticket_detail(booking_id: int, request: Request, msg: int | None = None, user=Depends(require_user)):
+def ticket_detail(booking_id: int, request: Request, msg: int | None = None, nomsg: int = 0, user=Depends(require_user)):
     b, pax, legs = _load(booking_id)
     payments = fetch_all("""SELECT p.*, a.name AS account FROM payments p LEFT JOIN bank_accounts a ON a.id = p.bank_account_id
                             WHERE p.booking_id = %s ORDER BY p.created_at DESC LIMIT 30""", (booking_id,))
     messages = fetch_all("SELECT m.*, u.name AS done_by_name FROM messages m LEFT JOIN users u ON u.id = m.done_by"
                          " WHERE m.booking_id = %s ORDER BY m.created_at DESC LIMIT 10", (booking_id,))
     toast = fetch_one("SELECT * FROM messages WHERE id = %s AND booking_id = %s", (msg, booking_id)) if msg else None
+    # a visa-file ticket is paid on the file: its balance (and the balance message) is the file's
+    ft = file_totals(b["file_id"]) if b["file_id"] else None
     return render(request, "tickets/detail.html", {"b": b, "pax": pax, "legs": legs, "t": booking_totals(booking_id),
+                                                    "file_balance": ft["balance"] if ft else None, "nomsg": nomsg,
                                                     "payments": payments, "messages": messages, "toast": toast,
                                                     "active": "tickets"})
+
+
+@router.post("/{booking_id}/balance-message")
+def balance_message(booking_id: int, user=Depends(WRITE)):
+    """Staff button: a fresh balance message to send now. A visa-file ticket sends the file's balance (FR-11.2)."""
+    with transaction() as conn:
+        msg = queue_balance_message(conn, booking_id=booking_id, by_hand=True)
+        if msg:
+            audit(user["id"], "balance_message", "ticket", booking_id, {"message_id": msg["id"]}, conn=conn)
+    url = f"/app/tickets/{booking_id}" + (f"?msg={msg['id']}" if msg else "?nomsg=1")
+    return Response(status_code=204, headers={"HX-Redirect": url})
 
 
 @router.get("/{booking_id}/edit")

@@ -6,7 +6,7 @@ then Mark sent / Skip. Every trigger in the SRS table calls this from the save t
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from common.money import file_totals
+from common.money import booking_totals, file_totals
 from common.web import BUSINESS, inr
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -75,30 +75,43 @@ def pay_to_text(conn):
     return " or ".join(parts) or "our office"
 
 
-def queue_balance_message(conn, file_id, now=None, by_hand=False):
-    """Balance message with total / received / balance as they are right now (FR-11.2).
+def queue_balance_message(conn, file_id=None, booking_id=None, now=None, by_hand=False):
+    """Balance message with total / received / balance as they are right now (FR-11.2), for a file or a walk-in ticket.
+    A ticket of a visa file is paid on the file, so it gets the file's message.
     Weekly job: at most one per file per week, plus a new one when the amount changed and the old one was not sent.
     by_hand (staff button): always a fresh one. An unsent message with an old amount is skipped – it would be wrong.
-    The amount is the 4th part of the dedupe key: bal:<file>:<week>:<balance>[:<time>]."""
+    The amount is the 4th part of the dedupe key: bal:<file>:<week>:<balance>[:<time>] (tbal:<ticket>:… for tickets)."""
     now = now or now_ist()
-    f = conn.execute("SELECT id, serial_no, customer_id FROM files WHERE id = %s", (file_id,)).fetchone()
-    t = file_totals(file_id, conn=conn)
-    amt, prefix = f"{t['balance']:.2f}", f"bal:{file_id}:{now.strftime('%G-W%V')}"
-    conn.execute("""
+    if booking_id:
+        b = conn.execute("SELECT id, ticket_no, customer_id, file_id FROM ticket_bookings WHERE id = %s", (booking_id,)).fetchone()
+        file_id = file_id or b["file_id"]
+    if file_id:
+        f = conn.execute("SELECT id, serial_no, customer_id FROM files WHERE id = %s", (file_id,)).fetchone()
+        t, col, key_id, item, no = file_totals(file_id, conn=conn), "file_id", file_id, f"file {f['serial_no']}", f["serial_no"]
+        customer_id, kind = f["customer_id"], "bal"
+    else:
+        t, col, key_id, item, no = booking_totals(booking_id, conn=conn), "booking_id", booking_id, f"ticket T-{b['ticket_no']}", f"T-{b['ticket_no']}"
+        customer_id, kind = b["customer_id"], "tbal"
+    amt, prefix = f"{t['balance']:.2f}", f"{kind}:{key_id}:{now.strftime('%G-W%V')}"
+    key = f"{prefix}:{amt}" + (f":{int(now.timestamp())}" if by_hand else "")
+    conn.execute(f"""
         UPDATE messages SET status = 'skipped', done_at = now()
-        WHERE file_id = %s AND trigger = 'balance_due' AND status = 'to_send'
+        WHERE {col} = %s AND trigger = 'balance_due' AND status = 'to_send' AND dedupe_key IS DISTINCT FROM %s
           AND (%s OR split_part(dedupe_key, ':', 4) IS DISTINCT FROM %s)
-    """, (file_id, by_hand, amt))
+    """, (key_id, key, by_hand, amt))
     if t["balance"] <= 0:
         return None
-    if not by_hand and conn.execute("""
-        SELECT 1 FROM messages WHERE file_id = %s AND trigger = 'balance_due'
+    if not by_hand and conn.execute(f"""
+        SELECT 1 FROM messages WHERE {col} = %s AND trigger = 'balance_due'
           AND (dedupe_key = %s OR dedupe_key LIKE %s) AND (status = 'sent' OR split_part(dedupe_key, ':', 4) = %s) LIMIT 1
-    """, (file_id, prefix, prefix + ":%", amt)).fetchone():
+    """, (key_id, prefix, prefix + ":%", amt)).fetchone():
         return None
     pay_to = pay_to_text(conn)
-    return queue_message(conn, "balance_due", f["customer_id"], file_id=file_id,
+    msg = queue_message(conn, "balance_due", customer_id, file_id=file_id, booking_id=booking_id,
                          due_at=now if by_hand else max(now.replace(hour=10, minute=0, second=0, microsecond=0), now),
-                         dedupe_key=f"{prefix}:{amt}" + (f":{int(now.timestamp())}" if by_hand else ""),
-                         file_no=f["serial_no"], total=t["to_collect"], received=t["received"], balance=t["balance"],
+                         dedupe_key=key,
+                         item=item, file_no=no, total=t["to_collect"], received=t["received"], balance=t["balance"],
                          pay_to=pay_to, bank=pay_to)
+    if not msg and by_hand:     # pressed twice in the same second: give back the one just made
+        msg = conn.execute("SELECT * FROM messages WHERE dedupe_key = %s AND status = 'to_send'", (key,)).fetchone()
+    return msg

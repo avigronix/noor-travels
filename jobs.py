@@ -17,7 +17,7 @@ load_dotenv()
 
 from common.db import pool, transaction  # noqa: E402
 from common.messages import IST, queue_balance_message, queue_message  # noqa: E402
-from common.money import FILE_BALANCE_SQL  # noqa: E402
+from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL  # noqa: E402
 from common.stages import DOCUMENTS, SERVICES, auto_update_file  # noqa: E402
 
 
@@ -56,6 +56,11 @@ def balance_reminders(conn, now):
     conn.execute(f"""
         UPDATE messages m SET status = 'skipped', done_at = now() FROM files f
         WHERE m.file_id = f.id AND m.trigger = 'balance_due' AND m.status = 'to_send' AND {FILE_BALANCE_SQL} <= 0
+    """)
+    conn.execute(f"""
+        UPDATE messages m SET status = 'skipped', done_at = now() FROM ticket_bookings t
+        WHERE m.booking_id = t.id AND m.file_id IS NULL AND m.trigger = 'balance_due' AND m.status = 'to_send'
+          AND {BOOKING_BALANCE_SQL} <= 0
     """)
     rows = conn.execute(f"""
         SELECT f.id FROM files f WHERE f.status = 'active' AND {FILE_BALANCE_SQL} > 0 ORDER BY f.id LIMIT 2000
