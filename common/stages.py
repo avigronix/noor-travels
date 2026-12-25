@@ -348,6 +348,8 @@ def take_file_serial(conn, wanted=None, series="file"):
 # ---------------------------------------------------------------- automatic passport place + departed (Dec 2026)
 
 OFFICE_PLACES = ("office", "kasia office", "office, kasia")
+# "Where is the passport now?" – one tap on the file page (owner, Dec 2026). Mumbai / Delhi follow the file's visa city.
+PASSPORT_PLACES = ["Kasia office", "Lucknow office", "Mumbai office", "Delhi office", "With the customer"]
 PASSPORT_BACK_DAYS = 7          # the agency sends the stamped passport back about a week after "Visa done"
 PASSPORT_TRANSIT_DAYS = 5       # "On the way to …" with a courier longer than this → stuck (dashboard, file page)
 PASSPORT_AWAY_DAYS = 15         # at an agency / with the courier for stamping longer than this → stuck
@@ -500,7 +502,8 @@ def auto_update_file(conn, file_id, today=None):
 
     since = None
     if events:
-        since, _, place = max(events, key=lambda e: (e[0], e[1]))
+        # same date and rank: the entry made last wins (two hand-overs on one day → the second one)
+        since, _, place = max(reversed(events), key=lambda e: (e[0], e[1]))
         if place != f["passport_location"]:
             conn.execute("UPDATE files SET passport_location = %s, updated_at = now() WHERE id = %s", (place, file_id))
     if auto_back and not f["passport_back_on"]:

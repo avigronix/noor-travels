@@ -1,7 +1,7 @@
 {# Stage timeline (FR-4.1–4.8). Swapped as a whole (outerHTML) after every stage action. #}
 {% from "partials/_fields.html" import pill %}
 {% set can_write = user.role != 'accountant' and f.status != 'cancelled' %}
-<section id="stages" class="card p-4 sm:p-5">
+<section id="stages" class="card p-4 sm:p-5 order-1">
   <div class="flex flex-wrap items-baseline justify-between gap-2 mb-3">
     <h2 class="font-display text-lg font-semibold text-brand-navy">Stages</h2>
     <span class="text-sm text-slate-500">{{ done_count }} of {{ total_count }} done · tap Mark done when a stage is complete</span>

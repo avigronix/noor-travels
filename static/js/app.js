@@ -749,6 +749,20 @@ window.addEventListener("online", () => { syncOnline(); toast("Back online"); })
 window.addEventListener("offline", syncOnline);
 document.addEventListener("DOMContentLoaded", syncOnline);
 
+// ---------- date of birth typed as numbers (customer login): 28011999 → 28/01/1999, no calendar ----------
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (!el.matches || !el.matches("input[data-dob]")) return;
+  const d = el.value.replace(/\D/g, "").slice(0, 8);
+  // "/" appears right after the day and the month; while deleting it is not added back (so Backspace never gets stuck)
+  const back = (e.inputType || "").startsWith("delete");
+  let v = d.slice(0, 2);
+  if (d.length > 2 || (d.length === 2 && !back)) v += "/";
+  v += d.slice(2, 4);
+  if (d.length > 4 || (d.length === 4 && !back)) v += "/";
+  el.value = v + d.slice(4);
+});
+
 // ---------- a <select data-fill="#box"> puts the chosen option's data-text into the box (festival greeting) ----------
 document.addEventListener("change", (e) => {
   const sel = e.target.closest && e.target.closest("select[data-fill]");

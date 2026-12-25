@@ -21,7 +21,7 @@ from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SER
                            refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of, series_of, SERIES_KEY,
                            OFFICE_PLACES, PASSPORT_STUCK_SQL, auto_update_file, depart_file, passport_stuck_days,
                            PASSPORT_EXPIRY_SQL, VISA_ENDING_SQL, VISA_ALARM_DAYS, VISA_VALID_DAYS, doc_lists, docs_missing,
-                           passport_expiry_warning)
+                           passport_expiry_warning, PASSPORT_PLACES)
 from common.phones import join_mobile, show_mobile, split_mobile
 from common.uploads import photo_from_form
 from common.visas import attach_visa, check_new_visa, save_new_visa, visa_taken_by
@@ -753,7 +753,7 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
     """, (file_id,))
     messages = fetch_all("""
         SELECT m.*, u.name AS done_by_name, m.due_at <= now() AS is_due FROM messages m LEFT JOIN users u ON u.id = m.done_by
-        WHERE m.file_id = %s ORDER BY m.created_at DESC LIMIT 8
+        WHERE m.file_id = %s ORDER BY (m.status = 'to_send') DESC, m.created_at DESC LIMIT 8
     """, (file_id,))
     log = fetch_all("""
         SELECT a.*, u.name AS user_name FROM audit_log a LEFT JOIN users u ON u.id = a.user_id
@@ -780,6 +780,8 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
         "pp_since": auto.get("since"),
         "pp_stuck": passport_stuck_days(f["passport_location"], auto.get("since")) if f["status"] == "active" else 0,
         "flight_due": _flight_due(f, totals),
+        "pp_places": [p for p in PASSPORT_PLACES if not (
+            (p == "Mumbai office" and f["visa_city"] == "Delhi") or (p == "Delhi office" and f["visa_city"] == "Mumbai"))],
         **_checks(f, c),
         "flight_text": (auto["flight_at"].astimezone(IST).strftime("%d %b %Y, %I:%M %p") if auto.get("exact")
                         else auto["flight_at"].strftime("%d %b %Y")) if auto.get("flight_at") else None,
@@ -1028,9 +1030,34 @@ def _after_courier(conn, f, m, user):
     conn.execute("UPDATE files SET passport_location = %s, updated_at = now() WHERE id = %s", (location, f["id"]))
     if at_office and m["received_on"] and f["visa_done_on"] and not f["passport_back_on"]:
         conn.execute("UPDATE files SET passport_back_on = %s WHERE id = %s", (m["received_on"], f["id"]))
+    # only the latest place is worth telling the customer – an unsent older "passport is at …" message is dropped
+    conn.execute("UPDATE messages SET status = 'skipped', done_at = now() WHERE file_id = %s AND trigger = 'passport_moved'"
+                 " AND status = 'to_send'", (f["id"],))
     return queue_message(conn, "passport_moved", f["customer_id"], file_id=f["id"], item="passport",
                          location="in our office, Kasia" if location == "Office" else location,
                          date=(m["received_on"] or m["sent_on"]).strftime("%d %b %Y"))
+
+
+@router.post("/{file_id}/passport-place")
+def set_passport_place(file_id: int, request: Request, place: str = Form(...), user=Depends(WRITE)):
+    """One tap: the passport is now at <place>. Saved as a hand-over received today, so the history stays and the
+    automatic place (VFS date, visa done + 7 days) does not overwrite it the same day."""
+    if place not in PASSPORT_PLACES:
+        raise HTTPException(400)
+    with transaction() as conn:
+        f = conn.execute("SELECT * FROM files WHERE id = %s", (file_id,)).fetchone()
+        if not f:
+            raise HTTPException(404)
+        now_at = "Kasia office" if f["passport_location"] == "Office" else f["passport_location"]
+        msg = None
+        if now_at != place:
+            m = insert("courier_movements", {
+                "file_id": file_id, "item": "passport", "from_place": now_at[:80], "to_place": place,
+                "by_hand": "Office", "sent_on": date.today(), "received_on": date.today(), "created_by": user["id"],
+            }, conn=conn)
+            msg = _after_courier(conn, f, m, user)
+            audit(user["id"], "courier", "file", file_id, {"movement_id": m["id"], "item": "passport", "to": place}, conn=conn)
+    return _stages_response(request, file_id, user, msg=msg, toast=f"Passport: {place}")
 
 
 @router.post("/courier/{mid}/received")

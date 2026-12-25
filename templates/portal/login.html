@@ -19,8 +19,10 @@
         <span class="text-xs font-normal text-slate-500">वही नंबर जो ऑफ़िस में दिया था।</span>
       </label>
       <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Date of birth
-        <input name="dob" type="date" value="{{ dob or '' }}" required class="h-11 px-3 rounded-lg border border-slate-300 font-normal">
-        <span class="text-xs font-normal text-slate-500">जैसी पासपोर्ट पर लिखी है।</span>
+        {# plain number box, no calendar: 28011999 becomes 28/01/1999 while typing (app.js data-dob) #}
+        <input name="dob" type="text" inputmode="numeric" autocomplete="bday" maxlength="10" placeholder="DD/MM/YYYY" data-dob
+               value="{{ dob or '' }}" required class="h-11 px-3 rounded-lg border border-slate-300 font-normal tracking-wider">
+        <span class="text-xs font-normal text-slate-500">जैसी पासपोर्ट पर लिखी है – जैसे 28011999</span>
       </label>
       <button class="w-full h-12 rounded-lg bg-brand-red text-white font-semibold">View my file</button>
       <p class="text-center text-sm text-slate-500">Need help? {{ biz.name }}, Kasia</p>

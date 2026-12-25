@@ -30,10 +30,12 @@ def portal_login(request: Request):
 def portal_login_submit(request: Request, mobile: str = Form(""), dob: str = Form("")):
     digits = re.sub(r"\D", "", mobile)
     digits = digits[2:] if len(digits) == 12 and digits.startswith("91") else digits
-    born = to_date(dob)
+    born = _parse_dob(dob)
     ctx = {"mobile": digits, "dob": dob}
-    if not 8 <= len(digits) <= 13 or not born:
-        return render(request, "portal/login.html", {**ctx, "error": "Please enter your mobile number (with country code if not Indian) and date of birth."})
+    if not 8 <= len(digits) <= 13:
+        return render(request, "portal/login.html", {**ctx, "error": "Please enter your mobile number (with country code if not Indian)."})
+    if not born:
+        return render(request, "portal/login.html", {**ctx, "error": "Write the date of birth as day, month, year – e.g. 28011999 for 28 Jan 1999."})
     people = fetch_all("SELECT id, dob, portal_failed, portal_locked_until FROM customers WHERE mobile = %s LIMIT 20", (digits,))
     now = datetime.now(timezone.utc)
     locked = [p for p in people if p["portal_locked_until"] and p["portal_locked_until"] > now]
@@ -50,6 +52,20 @@ def portal_login_submit(request: Request, mobile: str = Form(""), dob: str = For
     execute("UPDATE customers SET portal_failed = 0, portal_locked_until = NULL WHERE id = %s", (match["id"],))
     request.session["cid"] = match["id"]
     return RedirectResponse("/my/file", status_code=303)
+
+
+def _parse_dob(text):
+    """Date of birth typed as 28011999 / 28/01/1999 / 28-01-1999 (no calendar on phones), or 1999-01-28."""
+    text = (text or "").strip()
+    d = re.sub(r"\D", "", text)
+    if len(d) == 8 and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        try:
+            born = date(int(d[4:]), int(d[2:4]), int(d[:2]))
+        except ValueError:
+            return None
+    else:
+        born = to_date(text)
+    return born if born and date(1900, 1, 1) <= born <= date.today() else None
 
 
 @router.post("/logout")
@@ -91,7 +107,7 @@ def my_file(request: Request, file: int | None = None, ticket: int | None = None
 def _receipts(col, val):
     from routes.payments import public_receipt_url
     rows = fetch_all(f"SELECT id, paid_on, amount, receipt_no FROM payments WHERE {col} = %s AND direction = 'in'"
-                     " AND receipt_no IS NOT NULL ORDER BY paid_on DESC LIMIT 20", (val,))
+                     " AND receipt_no IS NOT NULL ORDER BY paid_on DESC, id DESC LIMIT 20", (val,))
     for r in rows:
         r["url"] = public_receipt_url(r["id"])
     return rows
