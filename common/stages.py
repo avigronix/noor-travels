@@ -348,7 +348,7 @@ def take_file_serial(conn, wanted=None, series="file"):
 # ---------------------------------------------------------------- automatic passport place + departed (Dec 2026)
 
 OFFICE_PLACES = ("office", "kasia office", "office, kasia")
-# "Where is the passport now?" – one tap on the file page (owner, Dec 2026). Mumbai / Delhi follow the file's visa city.
+# "Where is the passport now?" – one tap on the file page (owner, Dec 2026).
 PASSPORT_PLACES = ["Kasia office", "Lucknow office", "Mumbai office", "Delhi office", "With the customer"]
 PASSPORT_BACK_DAYS = 7          # the agency sends the stamped passport back about a week after "Visa done"
 PASSPORT_TRANSIT_DAYS = 5       # "On the way to …" with a courier longer than this → stuck (dashboard, file page)

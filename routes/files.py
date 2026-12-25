@@ -781,8 +781,7 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
         "pp_since": auto.get("since"),
         "pp_stuck": passport_stuck_days(f["passport_location"], auto.get("since")) if f["status"] == "active" else 0,
         "flight_due": _flight_due(f, totals),
-        "pp_places": [p for p in PASSPORT_PLACES if not (
-            (p == "Mumbai office" and f["visa_city"] == "Delhi") or (p == "Delhi office" and f["visa_city"] == "Mumbai"))],
+        "pp_places": PASSPORT_PLACES,     # always all 5 (office, Dec 2026)
         **_checks(f, c),
         "flight_text": (auto["flight_at"].astimezone(IST).strftime("%d %b %Y, %I:%M %p") if auto.get("exact")
                         else auto["flight_at"].strftime("%d %b %Y")) if auto.get("flight_at") else None,
