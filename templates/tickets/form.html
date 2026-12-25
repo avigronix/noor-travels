@@ -5,13 +5,25 @@
 {% block content %}
 {% set edit = mode == 'edit' %}
 <p class="text-sm text-slate-500"><a href="/app/tickets" class="text-brand-blue">Ticket desk</a> / {{ 'T-' ~ b.ticket_no ~ ' / Edit' if edit else 'New ticket' }}</p>
-<h1 class="mt-1 mb-1 page-title">{{ 'Edit ticket T-' ~ b.ticket_no if edit else 'New ticket · T-' ~ next_no }}</h1>
+<h1 class="mt-1 mb-1 page-title">{{ 'Edit ticket T-' ~ b.ticket_no if edit else 'New ticket' }}</h1>
 {% if v.file_id %}<p class="mb-3 text-sm rounded-lg bg-blue-50 px-3 py-2">For visa file <a href="/app/files/{{ v.file_id }}" class="font-semibold text-brand-navy">#{{ v.file_serial or b.serial_no }}</a> – the ticket fills its Ticket stage and shows in the file, here and on the profile.</p>
 {% else %}<p class="mb-3 text-sm text-slate-600">Customer already registered? Search by passport or mobile – the ticket is linked to that customer.</p>{% endif %}
 {% if errors %}<div role="alert" class="mb-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{% for k, m in errors.items() %}<p>{{ m }}</p>{% endfor %}</div>{% endif %}
 
 <form method="post" action="{{ '/app/tickets/' ~ b.id if edit else '/app/tickets' }}" data-ticket-form class="flex flex-col gap-4 pb-28 lg:pb-0">
   <input type="hidden" name="file_id" value="{{ v.file_id or '' }}"><input type="hidden" name="enquiry_id" value="{{ v.enquiry_id or '' }}">
+  {% if edit %}<input type="hidden" name="booking_id" value="{{ b.id }}">{% else %}<input type="hidden" name="suggested_no" value="{{ next_no }}">{% endif %}
+  <section class="card p-4 sm:p-5">
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,14rem)_1fr] sm:items-end">
+      {{ input("ticket_no", "Ticket number", v.ticket_no or (b.ticket_no if edit else next_no), errors.ticket_no,
+               attrs='inputmode="numeric" maxlength="9" autocomplete="off"') }}
+      <p class="text-sm text-slate-500 pb-1">
+        {% if edit %}Change only to correct a mistake – the number must not belong to another ticket or file.
+        {% else %}Leave <strong>T-{{ next_no }}</strong> for a new ticket. For an old register ticket type its number.{% endif %}
+        {% if user.role == 'owner' %}<a href="/app/settings#money" class="text-brand-blue font-medium whitespace-nowrap">Change the next number →</a>{% endif %}
+      </p>
+    </div>
+  </section>
   <section class="card p-4 sm:p-5">
     <h2 class="font-semibold mb-3">Passengers</h2>
     {% if edit %}

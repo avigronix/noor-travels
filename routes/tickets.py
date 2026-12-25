@@ -129,10 +129,27 @@ def extra_row(request: Request, kind: str = "pax", user=Depends(WRITE)):
     return render(request, tpl, {"p": {}, "l": {}, "removable": True, "errors": {}, "states": STATES})
 
 
+def _check_ticket_no(raw, booking_id=None):
+    """Ticket number typed on the form (e.g. an old paper-register ticket). Empty = automatic. Returns (number or None, error).
+    The ticket register is shared with Umrah / family / tourist files, so a file's number is taken too."""
+    raw = (raw or "").strip().lstrip("#").upper().removeprefix("T-").strip()
+    if not raw:
+        return None, None
+    if not raw.isdigit() or not 1 <= int(raw) <= 9999999:
+        return None, "Ticket number: write only the number, e.g. 3456."
+    n = int(raw)
+    if fetch_one("SELECT 1 FROM ticket_bookings WHERE ticket_no = %s AND id IS DISTINCT FROM %s", (n, booking_id)):
+        return None, f"Ticket T-{n} already exists – use another number."
+    if fetch_one("SELECT 1 FROM files WHERE serial_no = %s", (n,)):
+        return None, f"File #{n} already has this number in the register – use another number."
+    return n, None
+
+
 def _parse(form):
     g = lambda k: (form.get(k) or "").strip()  # noqa: E731
     v = {k: g(k) for k in ("supplier_id", "airline", "pnr", "cost_price", "selling_price", "received", "bank_account_id",
-                           "mode_pay", "pay_ref", "file_id", "enquiry_id", "send_details", "travel_reminder", "status")}
+                           "mode_pay", "pay_ref", "file_id", "enquiry_id", "send_details", "travel_reminder", "status",
+                           "ticket_no")}
     v["pnr"] = v["pnr"].upper().replace(" ", "")
     cols = ["customer_id", "first", "last", "passport", "expiry", "dob", "mobile", "mobile_cc", "address", "pin",
             "district", "state", "country"]
@@ -177,6 +194,11 @@ def _parse(form):
         e["selling_price"] = "Enter the selling price."
     if num(v["received"]) > 0 and not v["bank_account_id"].isdigit():
         e["bank_account_id"] = "Choose where the money was received."
+    # the suggested number left as it was = automatic (another desk may have used it meanwhile – then the next one is given)
+    raw_no = "" if v["ticket_no"].lstrip("T-").strip() == (form.get("suggested_no") or "-") else v["ticket_no"]
+    v["wanted_no"], err = _check_ticket_no(raw_no, int(form.get("booking_id")) if (form.get("booking_id") or "").isdigit() else None)
+    if err:
+        e["ticket_no"] = err
     return v, pax, legs, e
 
 
@@ -269,7 +291,7 @@ def create_ticket(request: Request, form=Depends(form_data), user=Depends(WRITE)
         return render(request, "tickets/form.html", _form_ctx("new", v, errors, pax=pax or [{}], legs=legs or [{}]))
     with transaction() as conn:
         ids = [_pax_customer(conn, p, user) for p in pax]
-        no = take_file_serial(conn, series="ticket")     # ticket register, shared with non-work files
+        no = take_file_serial(conn, v["wanted_no"], series="ticket")    # ticket register, shared with non-work files
         supplier = int(v["supplier_id"]) if v["supplier_id"].isdigit() else None
         b = insert("ticket_bookings", {
             "ticket_no": no, "customer_id": ids[0], "file_id": file_id, "supplier_id": supplier,
@@ -362,10 +384,18 @@ def save_ticket(booking_id: int, request: Request, form=Depends(form_data), user
     pv, _p, legs, errors = _parse(form)
     errors.pop("pax", None)        # passengers are not changed on edit
     if errors:
-        v = {k: g(k) for k in ("supplier_id", "airline", "pnr", "status", "cost_price", "selling_price")}
+        v = {k: g(k) for k in ("supplier_id", "airline", "pnr", "status", "cost_price", "selling_price", "ticket_no")}
         return render(request, "tickets/form.html", _form_ctx("edit", v, errors, booking=b, pax=pax, legs=legs or [{}]))
     status = g("status") if g("status") in ("booked", "travelled", "cancelled") else b["status"]
     with transaction() as conn:
+        if pv["wanted_no"] and pv["wanted_no"] != b["ticket_no"]:      # renumber (typo, or an old register number)
+            new_no = take_file_serial(conn, pv["wanted_no"], series="ticket")
+            conn.execute("UPDATE ticket_bookings SET ticket_no = %s WHERE id = %s", (new_no, booking_id))
+            conn.execute("UPDATE charges SET label = %s WHERE booking_id = %s AND kind = 'ticket'", (f"Ticket T-{new_no}", booking_id))
+            # messages not sent yet carry the new number; a sent one stays as the customer received it
+            conn.execute(r"""UPDATE messages SET body = regexp_replace(body, 'T-' || %s || '\M', 'T-' || %s, 'g')
+                             WHERE booking_id = %s AND status <> 'sent'""", (str(b["ticket_no"]), str(new_no), booking_id))
+            audit(user["id"], "update", "ticket", booking_id, {"ticket_no": [b["ticket_no"], new_no]}, conn=conn)
         nb = conn.execute("""UPDATE ticket_bookings SET supplier_id = %s, airline = %s, pnr = %s, travel_date = %s,
                              cost_price = %s, selling_price = %s, status = %s, updated_at = now() WHERE id = %s RETURNING *""",
                           (int(g("supplier_id")) if g("supplier_id").isdigit() else None, _airline(legs) or b["airline"],
