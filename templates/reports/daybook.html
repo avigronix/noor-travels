@@ -1,0 +1,16 @@
+{# Day book: one day's money in and out by account (Cash / each bank), cash by staff, every entry. Print → PDF. #}
+{% extends "layouts/app.html" %}
+{% from "partials/_fields.html" import page_head %}
+{% block page_title %}Day book {{ d | dmy }} · Reports{% endblock %}
+{% block content %}
+<div class="print:hidden">
+  <div class="mb-5">{{ page_head("Reports", "Pick a report, choose the period, then export to Excel or PDF.", "chart") }}</div>
+  <div role="tablist" aria-label="Report" class="flex gap-1.5 overflow-x-auto [scrollbar-width:none] pb-2 mb-3">
+    {% for k, label in tabs %}
+    <a role="tab" href="/app/reports/{{ k }}" aria-selected="{{ 'true' if name == k else 'false' }}"
+       class="shrink-0 min-h-11 inline-flex items-center px-3.5 rounded-full text-sm font-semibold {{ 'bg-brand-navy text-white' if name == k else 'bg-white border border-slate-300 text-slate-700' }}">{{ label }}</a>
+    {% endfor %}
+  </div>
+</div>
+<div id="rows">{% include "reports/_daybook.html" %}</div>
+{% endblock %}

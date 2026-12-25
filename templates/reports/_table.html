@@ -1,6 +1,7 @@
 {% macro cell(r, key, kind) -%}
 {% set v = r[key] %}
-{% if v is none %}—
+{% if kind == 'balance_msg' %}{% include "reports/_balance_msg.html" %}
+{% elif v is none %}—
 {% elif kind == 'inr' %}{{ v | inr }}
 {% elif kind == 'money' %}{{ '%.2f' | format(v) }}
 {% elif kind == 'month' %}{{ v.strftime('%b %Y') }}
@@ -10,6 +11,7 @@
 {% elif kind == 'stage' %}{{ v | stage }}
 {% elif kind == 'file' %}<a href="/app/files/{{ r.file_id }}" class="font-semibold text-brand-navy">#{{ v }}</a>
 {% elif kind == 'customer' %}<a href="/app/customers/{{ r.customer_id }}" class="hover:underline">{{ v }}</a>
+{% elif kind == 'item' %}<a href="{{ '/app/files/' ~ r.file_id if r.file_id else '/app/tickets/' ~ r.booking_id }}" class="font-semibold text-brand-navy">{{ v }}</a>
 {% else %}{{ v }}{% endif %}
 {%- endmacro %}
 
@@ -33,12 +35,23 @@
 {% endif %}
 
 {% if result.rows %}
-<div class="overflow-x-auto card card-sm print:border-0">
+{# phones: one card per line (label · value) #}
+<ul class="md:hidden print:hidden flex flex-col gap-2">
+  {% for r in result.rows %}
+  <li class="card card-sm p-3 text-sm">
+    {% for key, label, kind in cols %}
+    {% if kind == 'balance_msg' %}<div class="mt-2">{% set card = true %}{% include "reports/_balance_msg.html" %}</div>
+    {% else %}<div class="flex justify-between gap-3 py-0.5"><span class="text-slate-500">{{ label }}</span><span class="text-right font-medium min-w-0 [overflow-wrap:anywhere]">{{ cell(r, key, kind) }}</span></div>{% endif %}
+    {% endfor %}
+  </li>
+  {% endfor %}
+</ul>
+<div class="hidden md:block print:block overflow-x-auto card card-sm print:border-0">
   <table class="w-full text-sm">
-    <thead class="thead"><tr>{% for key, label, kind in cols %}<th class="px-4 py-3 font-medium whitespace-nowrap {{ 'text-right' if kind in ('inr', 'n', 'money') }}">{{ label }}</th>{% endfor %}</tr></thead>
+    <thead class="thead"><tr>{% for key, label, kind in cols %}<th class="px-4 py-3 font-medium whitespace-nowrap {{ 'text-right' if kind in ('inr', 'n', 'money') }} {{ 'print:hidden' if kind == 'balance_msg' }}">{{ label }}</th>{% endfor %}</tr></thead>
     <tbody>
       {% for r in result.rows %}
-      <tr class="border-t border-slate-100">{% for key, label, kind in cols %}<td class="px-4 py-2.5 whitespace-nowrap {{ 'text-right' if kind in ('inr', 'n', 'money') }}">{{ cell(r, key, kind) }}</td>{% endfor %}</tr>
+      <tr class="border-t border-slate-100">{% for key, label, kind in cols %}<td class="px-4 py-2.5 whitespace-nowrap {{ 'text-right' if kind in ('inr', 'n', 'money') }} {{ 'print:hidden' if kind == 'balance_msg' }}">{{ cell(r, key, kind) }}</td>{% endfor %}</tr>
       {% endfor %}
     </tbody>
   </table>

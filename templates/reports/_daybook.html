@@ -1,0 +1,104 @@
+{# Day book body – swapped on date change (HTMX). #}
+<form id="filters" hx-get="/app/reports/daybook" hx-target="#rows" hx-push-url="true" hx-trigger="change"
+      class="print:hidden flex flex-wrap items-end gap-2 mb-4">
+  <a href="/app/reports/daybook?day={{ prev }}" hx-get="/app/reports/daybook?day={{ prev }}" hx-target="#rows" hx-push-url="true"
+     aria-label="Previous day" class="h-11 w-11 grid place-items-center rounded-lg border border-slate-300 bg-white">{{ icon('chevron-left', 'icon-sm') }}</a>
+  <label class="flex flex-col gap-1 text-sm font-medium">Day
+    <input type="date" name="day" value="{{ d }}" class="h-11 px-2 rounded-lg border border-slate-300 bg-white font-normal"></label>
+  {% if next %}<a href="/app/reports/daybook?day={{ next }}" hx-get="/app/reports/daybook?day={{ next }}" hx-target="#rows" hx-push-url="true"
+     aria-label="Next day" class="h-11 w-11 grid place-items-center rounded-lg border border-slate-300 bg-white">{{ icon('chevron-right', 'icon-sm') }}</a>
+  <a href="/app/reports/daybook" hx-get="/app/reports/daybook" hx-target="#rows" hx-push-url="true"
+     class="h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Today</a>{% endif %}
+  <span class="flex gap-2 ml-auto">
+    <a href="/app/reports/daybook.csv?day={{ d }}" hx-boost="false" class="h-11 inline-flex items-center px-4 rounded-lg bg-green-700 text-white text-sm font-semibold">Excel</a>
+    <button type="button" data-print class="h-11 px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">PDF</button>
+  </span>
+</form>
+
+<div class="hidden print:block mb-3"><img src="{{ asset('img/logo-md.webp') }}" alt="" class="h-10"><h1 class="mt-2 text-xl font-bold">Day book · {{ d | dmy }}</h1></div>
+
+{# by account: what came in / went out of Cash, ICICI, HDFC… today #}
+<section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-4">
+  {% for a in accounts %}
+  <div class="card card-sm p-4">
+    <p class="text-sm font-semibold text-brand-navy">{{ a.account }}</p>
+    <dl class="mt-2 text-sm flex flex-col gap-1">
+      <div class="flex justify-between"><dt class="text-slate-500">In</dt><dd class="font-semibold text-green-700">{{ a.money_in | inr }}</dd></div>
+      <div class="flex justify-between"><dt class="text-slate-500">Out</dt><dd class="font-semibold text-red-600">{{ a.money_out | inr }}</dd></div>
+      <div class="flex justify-between border-t border-slate-100 pt-1"><dt class="text-slate-500">{{ 'Cash in hand (today)' if a.is_cash else 'Net' }}</dt><dd class="font-bold">{{ (a.money_in - a.money_out) | inr }}</dd></div>
+    </dl>
+    <p class="mt-1 text-xs text-slate-500">{{ a.n }} entr{{ 'y' if a.n == 1 else 'ies' }}</p>
+  </div>
+  {% endfor %}
+  <div class="card card-sm p-4 bg-brand-navy text-white">
+    <p class="text-sm font-semibold">Total</p>
+    <dl class="mt-2 text-sm flex flex-col gap-1">
+      <div class="flex justify-between"><dt class="text-white/70">In</dt><dd class="font-semibold">{{ total.in | inr }}</dd></div>
+      <div class="flex justify-between"><dt class="text-white/70">Out</dt><dd class="font-semibold">{{ total.out | inr }}</dd></div>
+      <div class="flex justify-between border-t border-white/20 pt-1"><dt class="text-white/70">Net</dt><dd class="font-bold">{{ (total.in - total.out) | inr }}</dd></div>
+    </dl>
+  </div>
+</section>
+
+{% if cash_by_staff %}
+<section class="card card-sm p-4 mb-4">
+  <h2 class="font-semibold">Cash by staff <span class="text-sm font-normal text-slate-500">– who took / paid cash today, to match the cash box</span></h2>
+  <ul class="mt-2 text-sm">
+    {% for s in cash_by_staff %}
+    <li class="flex flex-wrap justify-between gap-2 py-1.5 border-t border-slate-100">
+      <span class="font-medium">{{ s.staff }}</span>
+      <span>took <strong class="text-green-700">{{ s.cash_in | inr }}</strong> · paid <strong class="text-red-600">{{ s.cash_out | inr }}</strong> · has <strong>{{ (s.cash_in - s.cash_out) | inr }}</strong></span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<h2 class="font-semibold mb-2">Entries</h2>
+{% if result.rows %}
+{% macro what(r) -%}
+  {% if r.file_id %}<a href="/app/files/{{ r.file_id }}" class="font-semibold text-brand-navy">#{{ r.serial_no }}</a>
+  {% elif r.booking_id %}<a href="/app/tickets/{{ r.booking_id }}" class="font-semibold text-brand-navy">T-{{ r.ticket_no }}</a>{% endif %}
+{%- endmacro %}
+{% macro who(r) -%}
+  {% if r.direction == 'out' %}{{ r.party or 'Paid out' }}{% else %}<a href="/app/customers/{{ r.customer_id }}" class="hover:underline">{{ r.customer }}</a>{% if r.paid_by and r.paid_by != r.customer %} <span class="text-slate-500">(by {{ r.paid_by }})</span>{% endif %}{% endif %}
+{%- endmacro %}
+{% macro amount(r) -%}
+  {# effect on the money box: in = +, out = −, a reversal (negative row) turns it round #}
+  {% set eff = r.amount if r.direction == 'in' else -r.amount %}
+  <span class="font-semibold {{ 'text-green-700' if eff > 0 else 'text-red-600' }}">{{ '+' if eff > 0 else '−' }}{{ (r.amount | abs) | inr }}</span>{% if r.kind == 'reversal' or r.amount < 0 %} <span class="text-xs text-slate-500">reversal</span>{% endif %}
+{%- endmacro %}
+<ul class="md:hidden print:hidden flex flex-col gap-2">
+  {% for r in result.rows %}
+  <li class="card card-sm p-3 text-sm">
+    <div class="flex justify-between gap-2"><span class="min-w-0">{{ who(r) }} · {{ what(r) }}</span>{{ amount(r) }}</div>
+    <p class="mt-1 text-xs text-slate-500">{{ r.created_at | dmy(true) }} · {{ r.account }}{% if r.mode != 'cash' %} ({{ r.mode | upper }}){% endif %}{% if r.ref_no %} · Ref {{ r.ref_no }}{% endif %}{% if r.receipt_no %} · {{ r.receipt_no }}{% endif %} · {{ r.staff or '—' }}</p>
+    {% if r.note %}<p class="text-xs text-slate-500">{{ r.note }}</p>{% endif %}
+  </li>
+  {% endfor %}
+</ul>
+<div class="hidden md:block print:block overflow-x-auto card card-sm print:border-0">
+  <table class="w-full text-sm">
+    <thead class="thead"><tr>
+      {% for l in ["Time", "Customer / paid to", "File / ticket", "Account", "Ref / receipt", "Staff", "Note"] %}<th class="px-4 py-3 font-medium whitespace-nowrap">{{ l }}</th>{% endfor %}
+      <th class="px-4 py-3 font-medium text-right">Amount</th></tr></thead>
+    <tbody>
+      {% for r in result.rows %}
+      <tr class="border-t border-slate-100">
+        <td class="px-4 py-2.5 whitespace-nowrap">{{ r.created_at.strftime('%I:%M %p').lstrip('0').lower() }}</td>
+        <td class="px-4 py-2.5">{{ who(r) }}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap">{{ what(r) }}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap">{{ r.account }}{% if r.mode != 'cash' %} <span class="text-slate-500">({{ r.mode | upper }})</span>{% endif %}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap">{{ r.ref_no or '' }}{% if r.ref_no and r.receipt_no %} · {% endif %}{{ r.receipt_no or '' }}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap">{{ r.staff or '—' }}</td>
+        <td class="px-4 py-2.5 text-slate-500">{{ r.note or '' }}</td>
+        <td class="px-4 py-2.5 whitespace-nowrap text-right">{{ amount(r) }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<div class="print:hidden">{% with r=result, target="#rows" %}{% include "partials/pagination.html" %}{% endwith %}</div>
+{% else %}
+<p class="empty-state">No money in or out on {{ d | dmy }}.</p>
+{% endif %}

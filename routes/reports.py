@@ -6,14 +6,15 @@ Margin columns and the margin report are owner-only (FR-13.2, CLAUDE rule 10).
 """
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, StreamingResponse
 
-from common.auth import require_user
-from common.db import paginate, stream
-from common.money import FILE_BALANCE_SQL
+from common.auth import require_role, require_user
+from common.db import audit, fetch_all, fetch_one, paginate, stream, transaction
+from common.messages import queue_balance_message
+from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL
 from common.stages import to_date
 from common.web import pager, render
 
@@ -50,12 +51,26 @@ REPORTS = {
     """, [("month", "Month", "month"), ("supplier", "Supplier", "text"), ("tickets", "Tickets", "n"), ("sales", "Sales (₹)", "inr"),
           ("cost", "Cost (₹) · owner", "inr"), ("margin", "Margin (₹) · owner", "inr")], {"cost", "margin"}, False),
 
-    "balance": ("Balance due by customer", f"""
-        SELECT c.id AS customer_id, c.name, c.mobile, string_agg('#' || f.serial_no, ', ') AS files, sum(b.balance) AS balance
-        FROM (SELECT f.id, f.customer_id, {FILE_BALANCE_SQL} AS balance FROM files f WHERE f.status <> 'cancelled') b
-        JOIN files f ON f.id = b.id JOIN customers c ON c.id = b.customer_id
-        WHERE b.balance > 0 GROUP BY c.id, c.name, c.mobile ORDER BY balance DESC
-    """, [("name", "Customer", "customer"), ("mobile", "Mobile", "text"), ("files", "Files", "text"), ("balance", "Balance (₹)", "inr")], set(), False),
+    # one line per visa file and per walk-in ticket (a file's ticket is paid on the file) – each gets its own balance message
+    "balance": ("Balance due", f"""
+        SELECT x.*, c.name, c.mobile,
+               (SELECT max(m.done_at) FROM messages m WHERE m.trigger = 'balance_due' AND m.status = 'sent'
+                  AND (m.file_id = x.file_id OR (x.file_id IS NULL AND m.booking_id = x.booking_id))) AS last_sent,
+               pm.id AS msg_id, pm.body AS msg_body
+        FROM (SELECT f.id AS file_id, NULL::int AS booking_id, '#' || f.serial_no AS item, f.status, f.customer_id,
+                     {FILE_BALANCE_SQL} AS balance
+              FROM files f WHERE f.status <> 'cancelled'
+              UNION ALL
+              SELECT NULL, t.id, 'T-' || t.ticket_no, t.status, t.customer_id, {BOOKING_BALANCE_SQL}
+              FROM ticket_bookings t WHERE t.file_id IS NULL AND t.status <> 'cancelled') x
+        JOIN customers c ON c.id = x.customer_id
+        -- a balance message already waiting in the To-send list: show its Send button straight away
+        LEFT JOIN LATERAL (SELECT m.id, m.body FROM messages m WHERE m.trigger = 'balance_due' AND m.status = 'to_send'
+                             AND m.due_at <= now() AND (m.file_id = x.file_id OR (x.file_id IS NULL AND m.booking_id = x.booking_id))
+                           ORDER BY m.id DESC LIMIT 1) pm ON true
+        WHERE x.balance > 0 ORDER BY x.balance DESC, x.item
+    """, [("name", "Customer", "customer"), ("mobile", "Mobile", "text"), ("item", "File / ticket", "item"), ("status", "Status", "title"),
+          ("balance", "Balance (₹)", "inr"), ("last_sent", "Last balance message", "date"), ("msg_id", "WhatsApp", "balance_msg")], set(), False),
 
     "payable": ("Payable to centres & agencies", """
         SELECT f.id AS file_id, f.serial_no, c.name, ch.cost, coalesce(pd.paid, 0) AS paid, ch.cost - coalesce(pd.paid, 0) AS payable
@@ -168,6 +183,96 @@ def reports_home(user=Depends(require_user)):
     return RedirectResponse("/app/reports/summary", status_code=303)
 
 
+# ---------------------------------------------------------------- balance list: message per line
+@router.post("/balance/message")
+def balance_message(request: Request, file_id: int | None = None, booking_id: int | None = None, card: int = 0,
+                    user=Depends(require_role("owner", "staff"))):
+    """'Balance message' on a line of the Balance due list: a fresh message, then Send / Mark sent in its place."""
+    if not file_id and not booking_id:
+        raise HTTPException(404)
+    with transaction() as conn:
+        msg = queue_balance_message(conn, file_id=file_id, booking_id=booking_id, by_hand=True)
+        if msg:
+            audit(user["id"], "balance_message", "file" if file_id else "ticket", file_id or booking_id,
+                  {"message_id": msg["id"], "from": "balance list"}, conn=conn)
+    mobile = fetch_one("SELECT mobile FROM customers WHERE id = %s", (msg["customer_id"],))["mobile"] if msg else None
+    return render(request, "reports/_balance_msg.html", {"r": {"file_id": file_id, "booking_id": booking_id, "msg_id": msg and msg["id"],
+                                                               "msg_body": msg and msg["body"], "mobile": mobile},
+                                                         "failed": not msg, "card": card})
+
+
+# ---------------------------------------------------------------- day book: one day's money by account
+# Cash is "how it came" (mode), the rest by the account it went into – so a cash entry without an account still counts as cash.
+_ACCOUNT = "CASE WHEN p.mode = 'cash' THEN 'Cash' ELSE coalesce(a.name, 'Bank – account not chosen') END"
+_DAY_ROWS = f"""
+    SELECT p.id, p.direction, p.kind, p.amount, p.mode, p.ref_no, p.receipt_no, p.note, p.paid_by, p.created_at,
+           {_ACCOUNT} AS account, u.name AS staff, c.name AS customer, c.id AS customer_id, pa.name AS party,
+           f.id AS file_id, f.serial_no, t.id AS booking_id, t.ticket_no
+    FROM payments p LEFT JOIN bank_accounts a ON a.id = p.bank_account_id LEFT JOIN users u ON u.id = p.created_by
+    LEFT JOIN files f ON f.id = p.file_id LEFT JOIN ticket_bookings t ON t.id = p.booking_id
+    LEFT JOIN customers c ON c.id = coalesce(p.customer_id, f.customer_id, t.customer_id)
+    LEFT JOIN parties pa ON pa.id = p.party_id
+    WHERE p.paid_on = %(day)s ORDER BY p.created_at, p.id
+"""
+
+
+def _day(day):
+    from common.stages import to_date
+    return to_date(day) or date.today()
+
+
+@router.get("/daybook")
+def daybook(request: Request, day: str = "", pg: dict = Depends(pager), user=Depends(require_user)):
+    d = _day(day)
+    accounts = fetch_all(f"""
+        SELECT {_ACCOUNT} AS account, bool_or(p.mode = 'cash') AS is_cash,
+               coalesce(sum(p.amount) FILTER (WHERE p.direction = 'in'), 0) AS money_in,
+               coalesce(sum(p.amount) FILTER (WHERE p.direction = 'out'), 0) AS money_out, count(*) AS n
+        FROM payments p LEFT JOIN bank_accounts a ON a.id = p.bank_account_id
+        WHERE p.paid_on = %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT 20
+    """, (d,))
+    cash_by_staff = fetch_all("""
+        SELECT coalesce(u.name, '—') AS staff,
+               coalesce(sum(p.amount) FILTER (WHERE p.direction = 'in'), 0) AS cash_in,
+               coalesce(sum(p.amount) FILTER (WHERE p.direction = 'out'), 0) AS cash_out
+        FROM payments p LEFT JOIN users u ON u.id = p.created_by
+        WHERE p.paid_on = %s AND p.mode = 'cash' GROUP BY 1 ORDER BY 1 LIMIT 20
+    """, (d,))
+    total = {"in": sum(a["money_in"] for a in accounts), "out": sum(a["money_out"] for a in accounts)}
+    return render(request, "reports/daybook.html", {
+        "d": d, "prev": d - timedelta(days=1), "next": d + timedelta(days=1) if d < date.today() else None,
+        "accounts": accounts, "cash_by_staff": cash_by_staff, "total": total,
+        "result": paginate(_DAY_ROWS, {"day": d}, **pg), "tabs": _tabs(user), "name": "daybook", "active": "reports",
+    }, partial="reports/_daybook.html")
+
+
+@router.get("/daybook.csv")
+def daybook_csv(day: str = "", user=Depends(require_user)):
+    d = _day(day)
+
+    def gen():
+        buf = io.StringIO()
+        w = csv.writer(buf)
+        buf.write("\ufeff")
+        w.writerow(["Time", "In / out", "Customer / paid to", "File / ticket", "Account", "Mode", "Ref no.", "Receipt",
+                    "Amount", "Paid by", "Staff", "Note"])
+        for i, r in enumerate(stream(_DAY_ROWS, {"day": d})):
+            w.writerow([r["created_at"].strftime("%H:%M"), r["direction"], r["party"] or r["customer"] or "",
+                        f"#{r['serial_no']}" if r["serial_no"] else (f"T-{r['ticket_no']}" if r["ticket_no"] else ""),
+                        r["account"], r["mode"], r["ref_no"] or "", r["receipt_no"] or "", r["amount"], r["paid_by"] or "",
+                        r["staff"] or "", r["note"] or ""])
+            if i % 500 == 0:
+                yield buf.getvalue(); buf.seek(0); buf.truncate()
+        yield buf.getvalue()
+    return StreamingResponse(gen(), media_type="text/csv; charset=utf-8",
+                             headers={"Content-Disposition": f'attachment; filename="daybook-{d}.csv"'})
+
+
+def _tabs(user):
+    tabs = [(k, v[0]) for k, v in REPORTS.items() if not v[4] or user["role"] == "owner"]
+    return tabs[:2] + [("daybook", "Day book")] + tabs[2:]
+
+
 @router.get("/{name}")
 def report(request: Request, name: str, period: str = "6m", start: str = "", end: str = "", visa_type: str = "",
            print: str = "", pg: dict = Depends(pager), user=Depends(require_user)):
@@ -183,7 +288,7 @@ def report(request: Request, name: str, period: str = "6m", start: str = "", end
         rows = list(reversed(result["rows"]))
         top = max([max(r["opened"], r["departed"]) for r in rows] + [1])
         chart = {"rows": rows, "top": top}
-    tabs = [(k, v[0]) for k, v in REPORTS.items() if not v[4] or user["role"] == "owner"]
+    tabs = _tabs(user)
     return render(request, "reports/page.html", {
         "name": name, "title": title, "cols": cols, "result": result, "tabs": tabs, "period": period, "start": start,
         "end": end, "visa_type": visa_type, "d1": d1, "d2": d2, "chart": chart, "print_view": bool(print),
@@ -194,6 +299,7 @@ def report(request: Request, name: str, period: str = "6m", start: str = "", end
 def export(name, period, start, end, visa_type, user):
     """FR-13.5: CSV opens in Excel. Streamed in chunks through a server-side cursor."""
     title, sql, cols = _spec(name, user)
+    cols = [c for c in cols if c[2] != "balance_msg"]
     _d1, _d2, params = _params(period, start, end, visa_type)
 
     def gen():

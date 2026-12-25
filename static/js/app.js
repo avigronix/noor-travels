@@ -82,8 +82,11 @@ document.addEventListener("visibilitychange", () => {
   if (!id || !window.htmx) return;
   setTimeout(() => {
     if (window.confirm("Did you send the WhatsApp message?")) {
-      htmx.ajax("POST", `/app/messages/${id}/sent`, { target: `#msg-${id}`, swap: "outerHTML" }).catch(() => {});
-      const row = document.getElementById(`msg-${id}`);
+      htmx.ajax("POST", `/app/messages/${id}/sent`, { target: `#msg-${id}`, swap: "outerHTML" }).then(() => {
+        const card = document.getElementById(`msgc-${id}`);       // same message drawn again as a phone card
+        if (card) card.outerHTML = '<p class="text-sm text-slate-600">✓ Marked sent.</p>';
+      }).catch(() => {});
+      const row = document.getElementById(`msg-${id}`) || document.getElementById(`msgc-${id}`);
       if (!row) setTimeout(() => location.reload(), 300);
     }
   }, 300);

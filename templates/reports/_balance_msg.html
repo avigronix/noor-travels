@@ -1,0 +1,18 @@
+{# WhatsApp cell of a Balance due line: "Balance message" → Send + Mark sent. The line is drawn twice (phone card + laptop
+   table), so ids differ: msg-N in the table, msgc-N in the card (app.js marks both after "Did you send it?"). #}
+<div data-balmsg class="flex flex-wrap items-center gap-2">
+  {% if r.msg_id %}
+  <span id="{{ 'msgc-' if card else 'msg-' }}{{ r.msg_id }}" class="flex gap-2">
+    <a href="{{ wa_link(r.mobile, r.msg_body) }}" target="_blank" rel="noopener" data-wa-open="{{ r.msg_id }}"
+       class="h-10 inline-flex items-center px-3 rounded-lg bg-green-600 text-white text-xs font-semibold">Send</a>
+    {% if user.role != 'accountant' %}
+    <button type="button" hx-post="/app/messages/{{ r.msg_id }}/sent" hx-target="closest span" hx-swap="outerHTML"
+            class="h-10 px-3 rounded-lg border border-green-300 bg-white text-xs font-semibold text-green-800">Mark sent</button>{% endif %}
+  </span>
+  {% elif user.role != 'accountant' %}
+  <button type="button" hx-post="/app/reports/balance/message?{{ 'file_id=' ~ r.file_id if r.file_id else 'booking_id=' ~ r.booking_id }}{{ '&card=1' if card }}"
+          hx-target="closest [data-balmsg]" hx-swap="outerHTML"
+          class="h-10 px-3 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold">Balance message</button>
+  {% else %}<span class="text-slate-400">—</span>{% endif %}
+  {% if failed %}<span class="text-xs text-amber-700">Not made – WhatsApp consent is off</span>{% endif %}
+</div>
