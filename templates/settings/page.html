@@ -7,7 +7,7 @@
 {% if saved %}<p class="mb-3 rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-900" role="status">✓ Saved.</p>{% endif %}
 {% if error %}<p class="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800" role="alert">{{ error }}</p>{% endif %}
 <nav aria-label="Settings sections" class="sticky top-[118px] sm:top-[64px] z-20 -mx-4 px-4 py-2 mb-4 bg-slate-50/95 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-  {% for id, label in [("biz", "Business & licence"), ("tpl", "Country stages"), ("money", "GST, cap & refunds"), ("remind", "Reminders"), ("docs", "Document checklist"), ("users", "Users & roles"), ("safe", "Backup & security")] %}
+  {% for id, label in [("biz", "Business & licence"), ("tpl", "Country stages"), ("money", "GST, cap & refunds"), ("remind", "Reminders"), ("docs", "Document checklist"), ("users", "Users & roles")] %}
   <a href="#{{ id }}" hx-boost="false" class="shrink-0 min-h-10 inline-flex items-center px-3 rounded-full bg-white border border-slate-300 text-sm font-semibold">{{ label }}</a>
   {% endfor %}
 </nav>
@@ -157,14 +157,5 @@
   </form>
 </section>
 
-<section id="safe" class="scroll-mt-40 card p-4 sm:p-6">
-  <h2 class="font-display text-lg font-semibold text-brand-navy mb-2">Backup &amp; security</h2>
-  <ul class="text-sm text-slate-700 list-disc pl-5 flex flex-col gap-1">
-    <li>Daily database + photo backup at 2:30 am, kept for 30 days (deploy/backup.sh).</li>
-    <li>Staff logins lock for 30 minutes after 5 wrong passwords; customer portal the same.</li>
-    <li>Photos are stored outside the website folder and shown only to logged-in staff.</li>
-    <li>Every create, edit, payment and stage change is in the audit log; payments are never deleted.</li>
-  </ul>
-</section>
 </div>
 {% endblock %}
