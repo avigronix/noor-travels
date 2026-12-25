@@ -1,0 +1,101 @@
+{# Trend card (routes/dashboard.py trend_data). Every switch swaps only this card; the URL keeps the choice. #}
+{% macro go(v, a, m, cls, label, extra='', c=none) -%}
+{% set q = "tv=" ~ v ~ "&ta=" ~ a ~ "&tm=" ~ m ~ "&tc=" ~ (c or t.mode) %}
+<a href="/app?{{ q }}" hx-get="/app/trend?{{ q }}" hx-target="#trend" hx-swap="outerHTML"
+   hx-push-url="/app?{{ q }}" class="{{ cls }}" {{ extra | safe }}>{{ label | safe }}</a>
+{%- endmacro %}
+<section id="trend" class="card p-4 mb-5" aria-label="Trend">
+  <div class="flex flex-wrap items-center justify-between gap-2">
+    <h2 class="font-semibold">Trend <span class="text-sm font-normal text-slate-500">· {{ t.metric_label }}{{ ' – total so far' if t.mode == 'sum' }}</span></h2>
+    <div role="tablist" aria-label="Show by" class="flex rounded-lg border border-slate-300 overflow-hidden text-sm font-semibold">
+      {% for v, label in [("day", "Daily"), ("month", "Monthly"), ("year", "Yearly")] %}
+      {{ go(v, '', t.metric, 'min-h-11 inline-flex items-center px-3.5 ' ~ ('bg-brand-navy text-white' if t.view == v else 'bg-white text-slate-600 hover:bg-slate-50'),
+            label, 'role="tab" aria-selected="' ~ ('true' if t.view == v else 'false') ~ '"', 'sum' if t.view == 'year' else t.mode) }}
+      {% endfor %}
+    </div>
+  </div>
+
+  {# period: ‹ December 2026 › #}
+  <div class="mt-3 flex flex-wrap items-center gap-1">
+    {% if t.prev %}{{ go(t.view, t.prev, t.metric, 'h-11 w-11 inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 text-xl', '‹', 'aria-label="Earlier"') }}
+    {% else %}<span class="h-11 w-11"></span>{% endif %}
+    <span class="font-display text-lg font-semibold text-brand-navy min-w-[8.5rem] text-center whitespace-nowrap">{{ t.title }}</span>
+    {% if t.next %}{{ go(t.view, t.next, t.metric, 'h-11 w-11 inline-flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 text-xl', '›', 'aria-label="Later"') }}
+    {% else %}<span class="h-11 w-11"></span>{% endif %}
+    {% if not t.is_current %}{{ go(t.view, '', t.metric, 'min-h-11 inline-flex items-center px-2 text-sm font-semibold text-brand-blue', 'This ' ~ t.view) }}{% endif %}
+    {% if t.view != 'year' %}
+    <div role="tablist" aria-label="Line shows" class="w-full sm:w-auto sm:ml-auto flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+      {% for c, label in [("sum", "Growth"), ("each", "Per " ~ t.view)] %}
+      {{ go(t.view, t.at, t.metric, 'flex-1 sm:flex-none min-h-11 inline-flex items-center justify-center px-3 rounded-md whitespace-nowrap ' ~ ('bg-white text-brand-navy shadow-sm' if t.mode == c else 'text-slate-500'),
+            label, 'role="tab" aria-selected="' ~ ('true' if t.mode == c else 'false') ~ '"', c) }}
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  {# totals for the period – tap one to draw it #}
+  <div role="tablist" aria-label="What to show" class="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3 {{ 'lg:grid-cols-5' if t.tiles | length == 5 else 'lg:grid-cols-4' }}">
+    {% for x in t.tiles %}
+    {% set on = x.key == t.metric %}
+    {{ go(t.view, t.at, x.key,
+          'rounded-xl border px-3 py-2.5 min-h-11 flex flex-col gap-0.5 ' ~ ('border-brand-blue ring-1 ring-brand-blue bg-sky-50/60' if on else 'border-slate-200 hover:bg-slate-50')
+          ~ (' col-span-2 sm:col-span-1' if loop.last and loop.length is odd else ''),
+          '<span class="text-xs font-medium text-slate-500">' ~ x.label ~ '</span>'
+          ~ '<span class="font-display text-xl font-semibold leading-tight text-brand-navy">' ~ (x.total | inr if x.money else x.total | int) ~ '</span>'
+          ~ ('<span class="text-[11px] text-slate-500">'
+             ~ ('<b class="' ~ ('text-green-700' if x.growth >= 0 else 'text-red-700') ~ '">' ~ ('▲ ' if x.growth >= 0 else '▼ ') ~ (x.growth | abs) ~ '%</b> ' if x.growth is not none else '')
+             ~ t.before_label ~ ': ' ~ (x.before | inr if x.money else x.before | int) ~ '</span>' if x.before is not none else ''),
+          'role="tab" aria-selected="' ~ ('true' if on else 'false') ~ '"') }}
+    {% endfor %}
+  </div>
+
+  {# the chart: a line (2px) with a light wash under it; last period dashed grey on the same days. Dots + values on hover / tap. #}
+  {% if t.cmp_line %}
+  <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-600" aria-hidden="true">
+    <span class="inline-flex items-center gap-1.5"><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#0070B8" stroke-width="2" stroke-linecap="round"/></svg>{{ t.title }}</span>
+    <span class="inline-flex items-center gap-1.5"><svg width="18" height="6"><line x1="0" y1="3" x2="18" y2="3" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3"/></svg>{{ t.cmp_title }}</span>
+  </div>
+  {% endif %}
+  <div class="{{ 'mt-2' if t.cmp_line else 'mt-4' }} grid grid-cols-[2.75rem_minmax(0,1fr)] gap-x-1">
+    <div class="relative h-44 lg:h-56" aria-hidden="true">
+      {% for pct, label in t.ticks %}<span class="absolute right-1 translate-y-1/2 text-[10px] text-slate-500 tabular-nums" style="bottom: {{ pct }}%">{{ label }}</span>{% endfor %}
+    </div>
+    <div class="relative h-44 lg:h-56 border-b border-slate-300" role="img"
+         aria-label="{{ t.metric_label }}, {{ t.title }}: {% for b in t.bars if not b.future %}{{ b.label }} {{ b.v | inr if t.metric == 'money' else b.v | int }}{{ ', ' if not loop.last }}{% endfor %}">
+      {% for pct, label in t.ticks if pct > 0 %}<div class="absolute inset-x-0 border-t border-slate-100" style="bottom: {{ pct }}%"></div>{% endfor %}
+      <svg class="absolute inset-0 h-full w-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {% if t.cmp_line %}<path d="{{ t.cmp_line }}" fill="none" stroke="#94a3b8" stroke-width="2" stroke-dasharray="4 3" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>{% endif %}
+        {% if t.area %}<path d="{{ t.area }}" fill="#0070B8" fill-opacity="0.1"/>{% endif %}
+        {% if t.line %}<path d="{{ t.line }}" fill="none" stroke="#0070B8" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>{% endif %}
+      </svg>
+      <div class="absolute inset-0 flex">
+        {% for b in t.bars %}
+        {% set always = loop.index0 == t.peak or (b.now and not b.future) or (t.bars | length <= 12 and not b.future) %}
+        <button type="button" class="group relative flex-1 h-full outline-none" aria-label="{{ b.tip }}{{ ' · ' ~ b.tip2 if b.tip2 }}">
+          <span class="absolute inset-y-0 left-1/2 w-px bg-slate-300 hidden group-hover:block group-focus:block"></span>
+          {% if not b.future %}
+          <span class="absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 translate-y-1/2 rounded-full bg-brand-blue ring-2 ring-white {{ '' if always else 'hidden group-hover:block group-focus:block' }}" style="bottom: {{ b.pct }}%"></span>
+          {% if loop.index0 == t.peak %}<span class="absolute left-1/2 -translate-x-1/2 mb-2 text-[10px] font-semibold text-slate-700 tabular-nums whitespace-nowrap" style="bottom: {{ b.pct }}%">{{ t.peak_label }}</span>{% endif %}
+          {% endif %}
+          <span class="pointer-events-none absolute bottom-full mb-1 {{ b.pos }} z-10 hidden whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-left text-xs font-medium text-white shadow group-hover:block group-focus:block">{{ b.tip }}{% if b.tip2 %}<span class="block font-normal text-slate-300">{{ b.tip2 }}</span>{% endif %}</span>
+        </button>
+        {% endfor %}
+      </div>
+      {% if t.empty %}<p class="absolute inset-0 flex items-center justify-center text-sm text-slate-500">No {{ t.metric_label | lower }} in {{ t.title }}.</p>{% endif %}
+    </div>
+    <div></div>
+    <div class="flex pt-1" aria-hidden="true">
+      {% for b in t.bars %}<span class="flex-1 min-w-0 text-center text-[10px] tabular-nums {{ 'font-bold text-slate-900' if b.now else 'text-slate-500' }} {{ '' if b.key else 'invisible lg:visible' }}">{{ b.label }}</span>{% endfor %}
+    </div>
+  </div>
+
+  <details class="mt-2 text-sm">
+    <summary class="min-h-11 inline-flex items-center cursor-pointer text-brand-blue font-semibold">Show as table</summary>
+    <table class="mt-1 w-full max-w-sm text-sm">
+      <thead class="thead"><tr><th class="px-2 py-1.5 text-left">{{ 'Day' if t.view == 'day' else 'Month' if t.view == 'month' else 'Year' }}</th><th class="px-2 py-1.5 text-right">{{ t.metric_label }}</th>{% if t.mode == 'sum' %}<th class="px-2 py-1.5 text-right">Total so far</th>{% endif %}</tr></thead>
+      <tbody>{% for b in t.bars if not b.future %}<tr class="border-t border-slate-100"><td class="px-2 py-1">{{ b.tip.split(':')[0] }}</td>
+        <td class="px-2 py-1 text-right tabular-nums">{{ b.each | inr if t.metric == 'money' else b.each | int }}</td>
+        {% if t.mode == 'sum' %}<td class="px-2 py-1 text-right tabular-nums">{{ b.v | inr if t.metric == 'money' else b.v | int }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</section>
