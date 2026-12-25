@@ -47,7 +47,7 @@ AUDIENCES = {
               OR EXISTS (SELECT 1 FROM ticket_bookings t WHERE t.customer_id = c.id AND t.created_at > now() - interval '3 years'))"""),
 }
 MAX_GREETINGS = 1000
-SAMPLE = {"name": "Arif", "file_no": "4277", "services": "GAMCA medical, Skill test", "portal_link": "https://…/my",
+SAMPLE = {"name": "Mohd Arif Khan", "file_no": "4277", "services": "GAMCA medical, Skill test", "portal_link": "https://…/my",
           "stage": "VFS appointment", "date": "11 Nov 2026", "time": "9:30 am", "place": "Lucknow", "documents": "passport, photos",
           "next_step": "Skill test", "result": "unfit", "amount": "₹10,000", "balance": "₹30,000", "total": "₹50,000", "received": "₹20,000",
           "item": "file 4277", "pay_to": "UPI 98XXXXXXXX or ICICI Bank, Kasia A/c 3206XXXX IFSC ICIC0003206", "receipt_link": "https://…/r/…",

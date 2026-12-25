@@ -50,7 +50,7 @@ def queue_message(conn, trigger, customer_id, file_id=None, booking_id=None, due
         return None
     body = tpl["body_en"]
 
-    vals = _Blank(name=cust["name"].split(" ")[0], portal_link=portal_link(conn))
+    vals = _Blank(name=" ".join(cust["name"].split()), portal_link=portal_link(conn))
     for k, v in values.items():
         vals[k] = inr(v) if k in ("amount", "balance", "total", "received") and not isinstance(v, str) else ("" if v is None else v)
     text = body.format_map(vals).strip()

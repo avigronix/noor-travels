@@ -13,7 +13,7 @@ from common.auth import require_user
 from common.db import transaction
 from common.messages import IST
 from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL, due_totals_sql
-from common.stages import (PASSPORT_EXPIRY_SQL, PASSPORT_SINCE_SQL, PASSPORT_STUCK_SQL, SERVICES, VISA_ENDING_SQL,
+from common.stages import (PASSPORT_EXPIRY_SQL, PASSPORT_OUT_SQL, PASSPORT_SINCE_SQL, PASSPORT_STUCK_SQL, SERVICES, VISA_ENDING_SQL,
                            VISA_LAST_DAY_SQL, doc_lists, docs_missing)
 from routes.enquiries import ENQ_CALL_ON_SQL, ENQ_DUE_SQL
 from common.web import nav_counts, render
@@ -51,7 +51,7 @@ def dashboard(request: Request, day: str = "today", user=Depends(require_user)):
               (SELECT count(*) FROM files f WHERE f.status = 'departed' AND f.updated_at >= date_trunc('month', current_date) {mine}) AS departed_month,
               (SELECT count(*) FROM ticket_bookings WHERE created_at >= date_trunc('month', current_date))          AS tickets_month,
               (SELECT count(*) FROM ticket_bookings WHERE travel_date = current_date AND status = 'booked')         AS flights_today,
-              (SELECT count(*) FROM files f WHERE f.status = 'active' AND f.passport_location <> 'Office' {mine})   AS passports_out,
+              (SELECT count(*) FROM files f WHERE {PASSPORT_OUT_SQL} {mine})   AS passports_out,
               (SELECT count(*) FROM files f WHERE {PASSPORT_STUCK_SQL} {mine})                                       AS passports_stuck,
               (SELECT count(*) FROM messages WHERE status = 'to_send' AND due_at <= now())                         AS to_send,
               (SELECT count(*) FROM enquiries WHERE status = 'new')                                                AS new_enquiries,
@@ -160,7 +160,7 @@ def dashboard(request: Request, day: str = "today", user=Depends(require_user)):
             SELECT f.id, f.serial_no, f.passport_location, c.id AS customer_id, c.name, {PASSPORT_SINCE_SQL} AS since,
                    {PASSPORT_STUCK_SQL} AS stuck
             FROM files f JOIN customers c ON c.id = f.customer_id
-            WHERE f.status = 'active' AND f.passport_location <> 'Office' {mine} ORDER BY stuck DESC, since NULLS LAST LIMIT 5
+            WHERE {PASSPORT_OUT_SQL} {mine} ORDER BY stuck DESC, since NULLS LAST LIMIT 5
         """)
         # flight within a week, money still due (files: their own balance; walk-in tickets: the ticket's)
         flight_due = many(f"""

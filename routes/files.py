@@ -16,7 +16,7 @@ from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, stream, transaction, update
 from common.messages import IST, queue_balance_message, queue_message
 from common.money import FILE_BALANCE_SQL, SC_PART_FOR, SERVICE_CHARGE_PARTS, file_totals, next_receipt_no
-from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
+from common.stages import (ALL_PROCESS, PASSPORT_OUT_SQL, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
                            refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of, series_of, SERIES_KEY,
                            OFFICE_PLACES, PASSPORT_STUCK_SQL, auto_update_file, depart_file, passport_stuck_days,
@@ -60,7 +60,7 @@ def _list_where(q, visa_type, status, stage, passport, visa_done, assigned, pay,
     if assigned.isdigit():
         where.append("f.assigned_to = %(as)s"); params["as"] = int(assigned)
     if passport == "out":         # FR-6.4 passports outside the office
-        where.append("f.status = 'active' AND f.passport_location <> 'Office'")
+        where.append(PASSPORT_OUT_SQL)
     elif passport == "stuck":     # too long with a courier / at an agency (dashboard "stuck")
         where.append(PASSPORT_STUCK_SQL)
     if visa_done == "month":
@@ -391,6 +391,7 @@ def create_file(request: Request, form=Depends(form_data), user=Depends(WRITE)):
             "expected_travel": to_date(v["expected_travel"]),
             "assigned_to": int(v["assigned_to"]) if v["assigned_to"].isdigit() else user["id"],
             "created_by": user["id"],
+            "passport_location": "With the customer",   # new registration: the customer still has the passport
         }, conn=conn)
         _sync_services(conn, f, cust, services, set(), user)
         _sync_charges(conn, f, services, user)

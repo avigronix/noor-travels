@@ -360,7 +360,9 @@ PASSPORT_SINCE_SQL = """greatest(
     (SELECT max(coalesce(m.received_on, m.sent_on)) FROM courier_movements m WHERE m.file_id = f.id AND m.item = 'passport'),
     (SELECT (s.data->>'date')::date FROM file_services s WHERE s.file_id = f.id AND s.service = 'vfs'
        AND f.passport_location LIKE 'With the courier%%' AND s.data->>'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' LIMIT 1))"""
-PASSPORT_STUCK_SQL = f"""(f.status = 'active' AND f.passport_location <> 'Office' AND f.passport_location NOT LIKE 'With the customer%%'
+# Passports the office must track (alias f): not in the Kasia office and not with the customer. %% for params.
+PASSPORT_OUT_SQL = "(f.status = 'active' AND f.passport_location <> 'Office' AND f.passport_location NOT LIKE 'With the customer%%')"
+PASSPORT_STUCK_SQL = f"""({PASSPORT_OUT_SQL}
     AND {PASSPORT_SINCE_SQL} < current_date - CASE WHEN f.passport_location LIKE 'On the way%%'
                                                    THEN {PASSPORT_TRANSIT_DAYS} ELSE {PASSPORT_AWAY_DAYS} END)"""
 

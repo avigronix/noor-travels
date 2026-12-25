@@ -21,5 +21,5 @@
   {# messages still to send come first (routes/files.py), then the latest; older ones behind "Show N more" #}
   <ul class="flex flex-col">{% for m in messages[:3] %}{{ msg_row(m) }}{% else %}<li class="text-sm text-slate-500">No messages yet.</li>{% endfor %}</ul>
   {% if messages | length > 3 %}<details class="group"><summary class="min-h-11 flex items-center text-sm font-semibold text-brand-blue cursor-pointer select-none list-none [&::-webkit-details-marker]:hidden"><span class="group-open:hidden">Show {{ messages | length - 3 }} more</span><span class="hidden group-open:inline">Show less</span></summary><ul class="flex flex-col">{% for m in messages[3:] %}{{ msg_row(m) }}{% endfor %}</ul></details>{% endif %}
-  <a href="{{ wa_link(c.mobile, '') }}" target="_blank" rel="noopener" class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-green-700">Send a message to {{ c.name.split(' ')[0] }}</a>
+  <a href="{{ wa_link(c.mobile, '') }}" target="_blank" rel="noopener" class="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-green-700">Send a message to {{ c.name }}</a>
 </section>

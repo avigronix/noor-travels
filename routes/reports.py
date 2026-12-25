@@ -15,7 +15,7 @@ from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, paginate, stream, transaction
 from common.messages import queue_balance_message
 from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL, due_totals_sql
-from common.stages import to_date
+from common.stages import PASSPORT_OUT_SQL, to_date
 from common.web import inr, pager, render, wa_link
 
 router = APIRouter(prefix="/app/reports", tags=["reports"])
@@ -125,11 +125,11 @@ REPORTS = {
     """, [("on_date", "Date", "date"), ("service", "Stage", "stage"), ("attempt_no", "Attempt", "n"), ("result", "Result", "text"),
           ("serial_no", "File", "file"), ("name", "Customer", "text"), ("charge", "Retest charge (₹)", "inr")], set(), False),
 
-    "passports": ("Passports outside the office", """
+    "passports": ("Passports outside the office", f"""
         SELECT f.id AS file_id, f.serial_no, c.name, c.mobile, f.passport_location,
                (SELECT max(coalesce(m.received_on, m.sent_on)) FROM courier_movements m WHERE m.file_id = f.id AND m.item = 'passport') AS since
         FROM files f JOIN customers c ON c.id = f.customer_id
-        WHERE f.status = 'active' AND f.passport_location <> 'Office' ORDER BY since NULLS LAST
+        WHERE {PASSPORT_OUT_SQL} ORDER BY since NULLS LAST
     """, [("serial_no", "File", "file"), ("name", "Customer", "text"), ("mobile", "Mobile", "text"), ("passport_location", "Where", "text"),
           ("since", "Since", "date")], set(), False),
 
