@@ -77,7 +77,8 @@ async def html_headers(request: Request, call_next):
     """HTML is always fresh (data changes), and full pages / HTMX fragments are cached separately."""
     response = await call_next(request)
     if response.headers.get("content-type", "").startswith("text/html"):
-        response.headers.setdefault("Cache-Control", "no-cache")
+        # private: pages can differ per login (website header button) – never stored by Cloudflare / proxies
+        response.headers.setdefault("Cache-Control", "private, no-cache")
         response.headers["Vary"] = "HX-Request, Accept-Encoding"
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
