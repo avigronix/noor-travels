@@ -19,8 +19,10 @@ from common.money import FILE_BALANCE_SQL, SC_PART_FOR, SERVICE_CHARGE_PARTS, fi
 from common.stages import (ALL_PROCESS, CHECKBOX_SERVICES, DOCUMENTS, ORDER, SERVICES, VISA_TYPES, clean_section,
                            default_costs, default_services, missing_fields, next_step, take_file_serial, STATES, VISA_CITIES, FILE_AGENCIES,
                            refresh_file_stage, setting, sync_attempt, to_date, auto_services, ticket_block, sponsor_type_of, series_of, SERIES_KEY,
-                           OFFICE_PLACES, auto_update_file, depart_file)
-from common.phones import join_mobile
+                           OFFICE_PLACES, PASSPORT_STUCK_SQL, auto_update_file, depart_file, passport_stuck_days,
+                           PASSPORT_EXPIRY_SQL, VISA_ENDING_SQL, VISA_ALARM_DAYS, VISA_VALID_DAYS, doc_lists, docs_missing,
+                           passport_expiry_warning)
+from common.phones import join_mobile, show_mobile, split_mobile
 from common.uploads import photo_from_form
 from common.visas import attach_visa, check_new_visa, save_new_visa, visa_taken_by
 from common.web import form_data, inr, num, pager, render
@@ -59,6 +61,8 @@ def _list_where(q, visa_type, status, stage, passport, visa_done, assigned, pay,
         where.append("f.assigned_to = %(as)s"); params["as"] = int(assigned)
     if passport == "out":         # FR-6.4 passports outside the office
         where.append("f.status = 'active' AND f.passport_location <> 'Office'")
+    elif passport == "stuck":     # too long with a courier / at an agency (dashboard "stuck")
+        where.append(PASSPORT_STUCK_SQL)
     if visa_done == "month":
         where.append("f.visa_done_on >= date_trunc('month', current_date)")
     if pay == "due":
@@ -74,6 +78,10 @@ def _list_where(q, visa_type, status, stage, passport, visa_done, assigned, pay,
         where.append("f.status = 'active' AND f.updated_at < now() - interval '7 days'")
     elif alert == "failed":
         where.append("EXISTS (SELECT 1 FROM file_services s WHERE s.file_id = f.id AND s.status = 'failed')")
+    elif alert == "expiry":       # passport not valid 6 months after travel
+        where.append(PASSPORT_EXPIRY_SQL)
+    elif alert == "visa":         # visa's last day within 30 days and no ticket before it
+        where.append(VISA_ENDING_SQL)
     return where, params
 
 
@@ -155,7 +163,8 @@ def _csv(rows, cols, filename):
 
 @router.get("/lookup")
 def lookup(request: Request, passport_no: str = "", mobile: str = "", passport_expiry: str = "",
-           expected_travel: str = "", customer_id: str = "", pax_lookup: str = "", user=Depends(require_user)):
+           expected_travel: str = "", customer_id: str = "", pax_lookup: str = "", name: str = "", dob: str = "",
+           user=Depends(require_user)):
     """HTMX fragment under the passport field: existing customer found / new customer / expiry warning.
     Also used by the ticket desk passenger rows (?for=ticket)."""
     if pax_lookup:                     # ticket desk: one box, passport or mobile
@@ -178,20 +187,25 @@ def lookup(request: Request, passport_no: str = "", mobile: str = "", passport_e
             ORDER BY (c.passport_no = %(pp)s) DESC LIMIT 1
         """, {"pp": pp, "mob": mob})
     same = match and customer_id.isdigit() and match["id"] == int(customer_id)
+    # new passport number, but the same person may already be here with the old passport (renewed passport):
+    # same mobile, or same name + date of birth → point to that profile instead of a second customer
+    renewed = []
+    if pp and len(pp) >= 6 and not match and not customer_id.isdigit() and (len(mob) >= 8 or (name.strip() and to_date(dob))):
+        renewed = fetch_all("""
+            SELECT c.id, c.name, c.mobile, c.passport_no, c.dob,
+                   (SELECT f.id FROM files f WHERE f.customer_id = c.id AND f.status = 'active' LIMIT 1) AS active_id,
+                   (SELECT f.serial_no FROM files f WHERE f.customer_id = c.id AND f.status = 'active' LIMIT 1) AS active_serial
+            FROM customers c
+            WHERE c.passport_no IS DISTINCT FROM %(pp)s
+              AND ((%(mob)s <> '' AND length(%(mob)s) >= 8 AND (c.mobile = %(mob)s OR right(c.mobile, length(%(mob)s)) = %(mob)s))
+                   OR (%(dob)s::date IS NOT NULL AND c.dob = %(dob)s::date AND lower(c.name) = lower(%(name)s)))
+            ORDER BY c.id DESC LIMIT 3
+        """, {"pp": pp, "mob": mob, "dob": to_date(dob), "name": " ".join(name.split())})
     return render(request, "files/_lookup.html", {
-        "match": match, "same": same, "typed": bool(pp or mob),
-        "expiry_warn": _expiry_warning(to_date(expiry), to_date(travel)),
+        "match": match, "same": same, "typed": bool(pp or mob), "renewed": renewed,
+        "expiry_warn": passport_expiry_warning(to_date(expiry), to_date(travel)),
         "for_ticket": request.query_params.get("for") == "ticket",
     })
-
-
-def _expiry_warning(expiry, travel):
-    if not expiry:
-        return None
-    base = travel or date.today()
-    if expiry < base + timedelta(days=182):
-        return f"Passport expires on {expiry:%d %b %Y} – less than 6 months before {'travel' if travel else 'today + 6 months'}."
-    return None
 
 
 # ---------------------------------------------------------------- form (new + edit, FR-2.x)
@@ -634,6 +648,70 @@ def save_file(file_id: int, request: Request, form=Depends(form_data), user=Depe
 
 # ---------------------------------------------------------------- detail (FR-4.x, 6.x)
 
+def _flight_due(f, totals):
+    """Next booked flight (today or later) and money still due → strip on the file page: {"on": date, "days": n}.
+    Same rule as the dashboard card."""
+    if f["status"] != "active" or totals["balance"] <= 0:
+        return None
+    on = fetch_one("SELECT min(travel_date) AS d FROM ticket_bookings WHERE file_id = %s AND status = 'booked'"
+                   " AND travel_date >= current_date", (f["id"],))["d"]
+    return {"on": on, "days": (on - date.today()).days} if on else None
+
+
+def _checks(f, c):
+    """Passport expiry, visa last day and document checklist for the file page."""
+    f["visa_auto"] = f["visa_done_on"] + timedelta(days=VISA_VALID_DAYS) if f["visa_done_on"] else None
+    out = {"pp_expiry": None, "visa_end": None, "docs": None, "visa_days": VISA_VALID_DAYS}
+    lists = doc_lists()
+    out["docs"] = {"papers": lists.get(f["visa_type"], []), "got": set(f["docs_received"] or []),
+                   "missing": docs_missing(lists, f["visa_type"], f["docs_received"])}
+    if f["status"] != "active":
+        return out
+    nxt = fetch_one("SELECT min(travel_date) AS d FROM ticket_bookings WHERE file_id = %s AND status = 'booked'"
+                    " AND travel_date >= current_date", (f["id"],))["d"]
+    out["pp_expiry"] = passport_expiry_warning(c["passport_expiry"], nxt or f["expected_travel"])
+    last = f["visa_valid_until"] or (f["visa_done_on"] + timedelta(days=VISA_VALID_DAYS) if f["visa_done_on"] else None)
+    if last:
+        flight = fetch_one("SELECT min(travel_date) AS d FROM ticket_bookings WHERE file_id = %s AND status <> 'cancelled'",
+                           (f["id"],))["d"]
+        days = (last - date.today()).days
+        if flight and flight > last:
+            out["visa_end"] = {"last": last, "days": days, "late_flight": flight}
+        elif not flight and days <= VISA_ALARM_DAYS:
+            out["visa_end"] = {"last": last, "days": days, "late_flight": None}
+    return out
+
+
+def _docs_render(request, file_id, toast=None):
+    f = fetch_one("SELECT id, visa_type, status, docs_received FROM files WHERE id = %s", (file_id,))
+    if not f:
+        raise HTTPException(404)
+    lists = doc_lists()
+    resp = render(request, "files/_docs.html", {"f": f, "docs": {
+        "papers": lists.get(f["visa_type"], []), "got": set(f["docs_received"] or []),
+        "missing": docs_missing(lists, f["visa_type"], f["docs_received"])}})
+    if toast:
+        resp.headers["HX-Trigger"] = json.dumps({"toast": toast})
+    return resp
+
+
+@router.post("/{file_id}/docs")
+def toggle_doc(file_id: int, request: Request, doc: str = Form(..., max_length=80), user=Depends(WRITE)):
+    """Tick / untick one paper of the checklist (FR document checklist)."""
+    f = fetch_one("SELECT id, visa_type, docs_received FROM files WHERE id = %s", (file_id,))
+    if not f:
+        raise HTTPException(404)
+    if doc not in doc_lists().get(f["visa_type"], []):
+        raise HTTPException(400)
+    got = list(f["docs_received"] or [])
+    have = doc in got
+    got = [d for d in got if d != doc] if have else got + [doc]
+    with transaction() as conn:
+        conn.execute("UPDATE files SET docs_received = %s, updated_at = now() WHERE id = %s", (got, file_id))
+        audit(user["id"], "doc_returned" if have else "doc_received", "file", file_id, {"doc": doc}, conn=conn)
+    return _docs_render(request, file_id, toast=f"{doc}: {'not received' if have else 'received'}")
+
+
 def _detail_context(file_id, user, msg_id=None, toast=None):
     with transaction() as conn:          # passport place and Departed follow the dates already entered
         auto = auto_update_file(conn, file_id)
@@ -700,6 +778,9 @@ def _detail_context(file_id, user, msg_id=None, toast=None):
         "tickets": tickets, "t": totals, "pays": pays, "toast_msg": toast_msg, "toast": toast, "SERVICES": SERVICES,
         "ticket_blocked": ticket_block(file_id),
         "pp_since": auto.get("since"),
+        "pp_stuck": passport_stuck_days(f["passport_location"], auto.get("since")) if f["status"] == "active" else 0,
+        "flight_due": _flight_due(f, totals),
+        **_checks(f, c),
         "flight_text": (auto["flight_at"].astimezone(IST).strftime("%d %b %Y, %I:%M %p") if auto.get("exact")
                         else auto["flight_at"].strftime("%d %b %Y")) if auto.get("flight_at") else None,
         "couriers": fetch_all("SELECT id, name FROM parties WHERE kind = 'courier' AND is_active ORDER BY name LIMIT 30"),
@@ -976,6 +1057,78 @@ def departure_blockers(file_id):
     open_rows = fetch_all("SELECT service FROM file_services WHERE file_id = %s AND status NOT IN ('done', 'cancelled')"
                           " ORDER BY sort_order LIMIT 20", (file_id,))
     return (["Visa attached"] if not f["visa_id"] else []) + [SERVICES[r["service"]]["label"] for r in open_rows]
+
+
+# ---------------------------------------------------------------- quick edit on the file page (no edit form)
+INLINE = {"mobile": "Mobile", "expected_travel": "Expected travel", "assigned_to": "Handled by", "visa_valid_until": "Use visa before"}
+
+
+def _inline_file(file_id):
+    f = fetch_one("""SELECT f.id, f.customer_id, f.expected_travel, f.assigned_to, f.visa_valid_until, f.visa_done_on,
+                            u.name AS staff_name, c.mobile
+                     FROM files f JOIN customers c ON c.id = f.customer_id LEFT JOIN users u ON u.id = f.assigned_to
+                     WHERE f.id = %s""", (file_id,))
+    if not f:
+        raise HTTPException(404)
+    f["visa_auto"] = f["visa_done_on"] + timedelta(days=VISA_VALID_DAYS) if f["visa_done_on"] else None
+    return f
+
+
+def _inline_render(request, f, field, editing=False, value=None, error=None):
+    staff = fetch_all("SELECT id, name FROM users WHERE is_active AND role <> 'accountant' ORDER BY name LIMIT 50") \
+        if editing and field == "assigned_to" else []
+    if value is None:
+        value = {"mobile": show_mobile(f["mobile"]), "expected_travel": f["expected_travel"], "assigned_to": f["assigned_to"],
+                 "visa_valid_until": f["visa_valid_until"]}[field]
+    return render(request, "files/_inline.html", {"f": f, "field": field, "editing": editing, "value": value,
+                                                  "error": error, "staff": staff, "visa_days": VISA_VALID_DAYS})
+
+
+@router.get("/{file_id}/inline/{field}")
+def inline_field(file_id: int, field: str, request: Request, edit: int = 0, user=Depends(require_user)):
+    if field not in INLINE:
+        raise HTTPException(404)
+    if edit and user["role"] == "accountant":
+        raise HTTPException(403)
+    return _inline_render(request, _inline_file(file_id), field, editing=bool(edit))
+
+
+@router.post("/{file_id}/inline/{field}")
+def save_inline_field(file_id: int, field: str, request: Request, value: str = Form("", max_length=40), user=Depends(WRITE)):
+    if field not in INLINE:
+        raise HTTPException(404)
+    f = _inline_file(file_id)
+    value = value.strip()
+    with transaction() as conn:
+        if field == "mobile":
+            cc, nat = split_mobile(value)
+            new, err = join_mobile(cc, nat)
+            if err:
+                return _inline_render(request, f, field, True, value, err)
+            if new != f["mobile"]:
+                conn.execute("UPDATE customers SET mobile = %s, updated_at = now() WHERE id = %s", (new, f["customer_id"]))
+                audit(user["id"], "update", "customer", f["customer_id"], {"mobile": [f["mobile"], new], "from": f"file {file_id}"}, conn=conn)
+        elif field in ("expected_travel", "visa_valid_until"):
+            new = to_date(value)
+            if value and not new:
+                return _inline_render(request, f, field, True, value, "Choose a date.")
+            if new != f[field]:
+                conn.execute(f"UPDATE files SET {field} = %s, updated_at = now() WHERE id = %s", (new, file_id))
+                audit(user["id"], "update", "file", file_id, {field: [str(f[field] or ""), str(new or "")]}, conn=conn)
+        else:
+            staff = conn.execute("SELECT id FROM users WHERE id = %s AND is_active AND role <> 'accountant'",
+                                 (int(value) if value.isdigit() else 0,)).fetchone()
+            if not staff:
+                return _inline_render(request, f, field, True, None, "Choose a staff member.")
+            if staff["id"] != f["assigned_to"]:
+                conn.execute("UPDATE files SET assigned_to = %s, updated_at = now() WHERE id = %s", (staff["id"], file_id))
+                audit(user["id"], "update", "file", file_id, {"assigned_to": [f["assigned_to"], staff["id"]]}, conn=conn)
+    resp = _inline_render(request, _inline_file(file_id), field)
+    trig = {"toast": f"{INLINE[field]} saved"}
+    if field in ("visa_valid_until", "expected_travel"):
+        trig["page-changed"] = True           # reloads #main so the visa / passport warnings follow the new date
+    resp.headers["HX-Trigger"] = json.dumps(trig)
+    return resp
 
 
 @router.post("/{file_id}/balance-message")

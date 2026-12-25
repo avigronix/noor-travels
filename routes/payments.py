@@ -15,7 +15,7 @@ from common.db import audit, fetch_all, fetch_one, insert, paginate, transaction
 from common.messages import queue_message
 from common.money import booking_totals, file_totals, next_receipt_no, rupees_in_words
 from common.stages import ORDER, SERVICES, refresh_file_stage, setting, to_date
-from common.web import BUSINESS, num, pager, render
+from common.web import BUSINESS, flash, num, pager, render
 
 router = APIRouter(prefix="/app/payments", tags=["payments"])
 public = APIRouter(tags=["receipt"])         # /r/{token} – the customer opens it from WhatsApp
@@ -118,12 +118,13 @@ def _form_ctx(target, v=None, errors=None, warn=None):
 
 @router.get("/new")
 def new_payment(request: Request, file_id: int | None = None, booking_id: int | None = None, ref: str = "",
-                direction: str = "in", user=Depends(WRITE)):
+                direction: str = "in", modal: int = 0, user=Depends(WRITE)):
     target = _target(file_id, booking_id, ref)
     v = {"direction": direction, "ref": ref}
     if target and target.get("supplier_id") and direction == "out":
         v["party_id"] = target["supplier_id"]
-    return render(request, "payments/form.html", _form_ctx(target, v, {"ref": "No file or ticket with that number."} if ref and not target else None))
+    return render(request, "payments/_modal.html" if modal else "payments/form.html",
+                  _form_ctx(target, v, {"ref": "No file or ticket with that number."} if ref and not target else None))
 
 
 @router.post("")
@@ -131,7 +132,8 @@ def create_payment(
     request: Request, file_id: str = Form(""), booking_id: str = Form(""), ref: str = Form(""),
     direction: str = Form("in"), amount: str = Form(""), paid_on: str = Form(""), against: str = Form("service_charge"),
     mode: str = Form("upi"), ref_no: str = Form("", max_length=60), bank_account_id: str = Form(""), party_id: str = Form(""),
-    note: str = Form("", max_length=300), send_receipt: str = Form(""), cash_ok: str = Form(""), user=Depends(WRITE),
+    note: str = Form("", max_length=300), send_receipt: str = Form(""), cash_ok: str = Form(""), modal: str = Form(""),
+    user=Depends(WRITE),
 ):
     target = _target(int(file_id) if file_id.isdigit() else None, int(booking_id) if booking_id.isdigit() else None, ref)
     v = dict(direction=direction, amount=amount, paid_on=paid_on, against=against, mode=mode, ref_no=ref_no,
@@ -144,11 +146,12 @@ def create_payment(
     if mode not in dict(MODES): errors["mode"] = "Choose the mode."
     if direction == "in" and not bank_account_id.isdigit(): errors["bank_account_id"] = "Choose where it was received."
     if direction == "out" and not party_id.isdigit(): errors["party_id"] = "Choose the centre / agency / supplier paid."
+    page = "payments/_modal.html" if modal else "payments/form.html"      # pop-up: errors stay in the pop-up
     if errors:
-        return render(request, "payments/form.html", _form_ctx(target, v, errors))
+        return render(request, page, _form_ctx(target, v, errors))
     # FR-14.2 / Rule 25: service charge only by digital mode or DD – warn, never block
     if direction == "in" and against == "service_charge" and mode == "cash" and not cash_ok:
-        return render(request, "payments/form.html", _form_ctx(target, v, warn=(
+        return render(request, page, _form_ctx(target, v, warn=(
             "Service charge should be taken by UPI, bank transfer, cheque or DD (Emigration Rules). "
             "Tick “Record anyway” if you still want to save this cash payment.")))
 
@@ -171,9 +174,15 @@ def create_payment(
             msg = queue_message(conn, "payment_received", target["customer_id"], file_id=target["file_id"],
                                 booking_id=target["booking_id"], amount=amt, date=pay["paid_on"].strftime("%d %b %Y"),
                                 balance=totals["balance"], receipt_link=public_receipt_url(pay["id"]))
+    if modal:      # pop-up: say it is saved right there; the page behind reloads its money (app.js "money-changed")
+        totals = file_totals(target["id"]) if target["kind"] == "file" else booking_totals(target["id"])
+        resp = render(request, "payments/_done_modal.html", {"pay": pay, "msg": msg, "target": target, "totals": totals})
+        resp.headers["HX-Trigger"] = json.dumps({"money-changed": True})     # the pop-up itself says "✓ ₹… received"
+        return resp
     if direction == "in":
         return RedirectResponse(f"/app/payments/{pay['id']}/receipt" + (f"?msg={msg['id']}" if msg else ""), status_code=303)
     back = f"/app/files/{target['file_id']}" if target["kind"] == "file" else f"/app/tickets/{target['booking_id']}"
+    flash(request, "Paid out entry saved")
     return RedirectResponse(back, status_code=303)
 
 
@@ -223,7 +232,7 @@ def public_receipt(token: str, request: Request):
 # ---------------------------------------------------------------- reversal (FR-14.8)
 
 @router.post("/{payment_id}/reverse")
-def reverse_payment(payment_id: int, reason: str = Form(..., min_length=3, max_length=200), user=Depends(WRITE)):
+def reverse_payment(payment_id: int, request: Request, reason: str = Form(..., min_length=3, max_length=200), user=Depends(WRITE)):
     with transaction() as conn:
         p = conn.execute("SELECT * FROM payments WHERE id = %s FOR UPDATE", (payment_id,)).fetchone()
         if not p or p["kind"] == "reversal":
@@ -238,6 +247,7 @@ def reverse_payment(payment_id: int, reason: str = Form(..., min_length=3, max_l
         }, conn=conn)
         audit(user["id"], "payment_reversal", "file" if p["file_id"] else "ticket", p["file_id"] or p["booking_id"],
               {"payment_id": p["id"], "reversal_id": r["id"], "reason": reason.strip()}, conn=conn)
+    flash(request, "Entry reversed")
     return RedirectResponse(f"/app/payments?{'file_id=' + str(p['file_id']) if p['file_id'] else 'booking_id=' + str(p['booking_id'])}",
                             status_code=303)
 
@@ -274,7 +284,7 @@ def refund_page(request: Request, file_id: int, user=Depends(require_role("owner
 
 
 @router.post("/refund")
-def approve_refund(file_id: int = Form(...), amount: str = Form(...), reason: str = Form(..., min_length=3, max_length=300),
+def approve_refund(request: Request, file_id: int = Form(...), amount: str = Form(...), reason: str = Form(..., min_length=3, max_length=300),
                    mode: str = Form("bank"), bank_account_id: str = Form(""), release_visa: str = Form(""),
                    user=Depends(require_role("owner"))):
     """Only the owner approves (SRS 3). Staff can only see the calculation."""
@@ -299,4 +309,5 @@ def approve_refund(file_id: int = Form(...), amount: str = Form(...), reason: st
                          " WHERE file_id = %s AND released_on IS NULL", (file_id,))
         refresh_file_stage(conn, file_id)
         audit(user["id"], "refund", "file", file_id, {"amount": amt, "proposed": calc["proposed"], "reason": reason.strip()}, conn=conn)
+    flash(request, "Refund recorded")
     return RedirectResponse(f"/app/files/{file_id}", status_code=303)

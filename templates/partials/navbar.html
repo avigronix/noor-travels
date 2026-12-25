@@ -50,7 +50,7 @@
     <p class="sb-group px-3 pt-3.5 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-200/60">{{ title }}</p>
     <ul class="flex flex-col gap-0.5">
       {% for key, href, label, ic, badge in links %}
-      <li><a href="{{ href }}" class="side-link" data-tip="{{ label }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }}<span class="sb-text">{{ label }}</span>{% if badge %}<span class="side-badge">{{ badge }}</span>{% endif %}</a></li>
+      <li><a href="{{ href }}" class="side-link" data-tip="{{ label }}" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }}<span class="sb-text">{{ label }}</span>{% if key in ('messages', 'enquiries') %}<span class="side-badge" data-badge="{{ 'to_send' if key == 'messages' else 'enquiries' }}" {{ 'hidden' if not badge }}>{{ badge }}</span>{% endif %}</a></li>
       {% endfor %}
     </ul>
     {% endfor %}
@@ -90,7 +90,7 @@
 
     <div class="ml-auto hidden lg:flex items-center gap-2">
       <a href="/app/messages" class="relative grid place-items-center w-11 h-11 rounded-xl text-slate-600 hover:bg-slate-100" title="WhatsApp to send" aria-label="WhatsApp messages to send: {{ counts.to_send }}">
-        {{ icon('bell') }}{% if counts.to_send %}<span class="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-brand-red text-[10px] font-bold leading-4 text-white text-center">{{ counts.to_send }}</span>{% endif %}
+        {{ icon('bell') }}<span data-badge="to_send" {{ 'hidden' if not counts.to_send }} class="absolute top-1.5 right-1.5 min-w-4 h-4 px-1 rounded-full bg-brand-red text-[10px] font-bold leading-4 text-white text-center">{{ counts.to_send }}</span>
       </a>
       {% if can_write %}
       <details class="relative" data-menu>
@@ -117,8 +117,8 @@
     {% else %}
     <a href="/app/reports" class="tab-link" {% if active == 'reports' %}aria-current="page"{% endif %}>{{ icon('chart') }}Reports</a>
     {% endif %}
-    <a href="/app/messages" class="tab-link" {% if active == 'messages' %}aria-current="page"{% endif %}>{{ icon('whatsapp') }}WhatsApp{% if counts.to_send %}<span class="tab-badge">{{ counts.to_send }}</span>{% endif %}</a>
-    <button type="button" data-open-drawer class="tab-link" aria-label="More menu">{{ icon('grid') }}More{% if counts.enquiries %}<span class="tab-badge">{{ counts.enquiries }}</span>{% endif %}</button>
+    <a href="/app/messages" class="tab-link" {% if active == 'messages' %}aria-current="page"{% endif %}>{{ icon('whatsapp') }}WhatsApp<span class="tab-badge" data-badge="to_send" {{ 'hidden' if not counts.to_send }}>{{ counts.to_send }}</span></a>
+    <button type="button" data-open-drawer class="tab-link" aria-label="More menu">{{ icon('grid') }}More<span class="tab-badge" data-badge="enquiries" {{ 'hidden' if not counts.enquiries }}>{{ counts.enquiries }}</span></button>
   </div>
 </nav>
 
@@ -149,10 +149,12 @@
       {% for title, links in groups %}
       <p class="px-3 pt-3 pb-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-blue-200/60">{{ title }}</p>
       {% for key, href, label, ic, badge in links %}
-      <a href="{{ href }}" class="side-link !min-h-12" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>{% if badge %}<span class="side-badge">{{ badge }}</span>{% endif %}</a>
+      <a href="{{ href }}" class="side-link !min-h-12" {% if active == key %}aria-current="page"{% endif %}>{{ icon(ic) }}<span>{{ label }}</span>{% if key in ('messages', 'enquiries') %}<span class="side-badge" data-badge="{{ 'to_send' if key == 'messages' else 'enquiries' }}" {{ 'hidden' if not badge }}>{{ badge }}</span>{% endif %}</a>
       {% endfor %}
       {% endfor %}
     </nav>
+    {# shown by app.js only when the phone offers "install" (Chrome / Android) #}
+    <button type="button" data-install hidden class="mx-3 mb-1 side-link !min-h-12 border border-white/20">{{ icon('download') }}Install NTS app on this phone</button>
     <form method="post" action="/logout" class="border-t border-white/10 p-3"><button class="side-link w-full">{{ icon('logout') }}Log out</button></form>
   </div>
 </div>

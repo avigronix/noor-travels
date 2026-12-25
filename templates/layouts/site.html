@@ -9,7 +9,7 @@
    reveal within 4 s (very slow network), show everything. #}
 {% block head_reveal %}<script>(function(){var d=document.documentElement;try{if("IntersectionObserver"in window&&!matchMedia("(prefers-reduced-motion: reduce)").matches){d.classList.add("js-reveal");setTimeout(function(){if(!window.__reveal)d.classList.remove("js-reveal")},4000)}}catch(e){}})();</script>{% endblock %}
 {% block body %}
-  {% set nav = [("/", "होम"), ("/services", "हमारे काम"), ("/umrah", "Umrah"), ("/about", "हमारे बारे में"), ("/contact", "संपर्क")] %}
+  {% set nav = [("/", "होम"), ("/services", "हमारे काम"), ("/umrah", "Umrah"), ("/about", "हमारे बारे में"), ("/contact", "संपर्क"), ("/my", "फ़ाइल स्टेटस")] %}
   <header class="sticky top-0 z-40 bg-white border-b border-slate-200">
     <div class="max-w-[1200px] mx-auto px-4 min-h-[68px] flex items-center gap-3">
       <a href="/" class="shrink-0" aria-label="{{ biz.name }} – home"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-12 sm:h-14 w-auto" width="168" height="56"></a>
@@ -56,7 +56,7 @@
       <nav aria-label="Quick links">
         {{ fhead("ज़रूरी लिंक") }}
         <ul class="flex flex-col">
-          {% for href, label, ic in [("/", "होम", "home"), ("/services", "हमारे काम", "grid"), ("/umrah", "Umrah", "stamp"), ("/about", "हमारे बारे में", "user"), ("/contact", "संपर्क", "phone"), ("/privacy", "प्राइवेसी पॉलिसी", "lock"), ("/terms", "नियम और रिफ़ंड", "files"), ("/login", "लॉगिन", "logout")] %}
+          {% for href, label, ic in [("/", "होम", "home"), ("/services", "हमारे काम", "grid"), ("/umrah", "Umrah", "stamp"), ("/about", "हमारे बारे में", "user"), ("/contact", "संपर्क", "phone"), ("/my", "अपनी फ़ाइल का स्टेटस", "search"), ("/privacy", "प्राइवेसी पॉलिसी", "lock"), ("/terms", "नियम और रिफ़ंड", "files"), ("/login", "लॉगिन", "logout")] %}
           <li><a href="{{ href }}" class="{{ flink }}">{{ icon(ic, 'icon-sm mt-0.5 shrink-0 text-slate-400 group-hover:text-[#FCD34D]') }}<span>{{ label }}</span></a></li>
           {% endfor %}
         </ul>

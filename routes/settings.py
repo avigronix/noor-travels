@@ -10,7 +10,7 @@ from fastapi.responses import RedirectResponse
 
 from common.auth import ROLES, hash_password, require_role
 from common.db import audit, execute, fetch_all, fetch_one, insert, transaction, update
-from common.stages import ORDER, SERVICES, VISA_TYPES
+from common.stages import DOC_CHECKLIST, ORDER, SERVICES, VISA_TYPES, doc_lists
 from common.web import form_data, num, render
 
 router = APIRouter(prefix="/app/settings", tags=["settings"])
@@ -37,6 +37,7 @@ def settings_page(request: Request, country: str = "Saudi Arabia", saved: str = 
         "shares": json.loads(s.get("refund_shares") or "{}"), "countries": countries, "country": country,
         "stages": stages, "users": users, "roles": ROLES, "banks": fetch_all("SELECT * FROM bank_accounts ORDER BY id LIMIT 10"),
         "SERVICES": SERVICES, "ORDER": ORDER, "VISA_TYPES": VISA_TYPES, "saved": saved, "error": error,
+        "doc_lists": doc_lists(),
         "staff_used": sum(1 for u in users if u["role"] == "staff" and u["is_active"]), "max_staff": MAX_STAFF,
         "active": "settings",
     })
@@ -58,6 +59,19 @@ def _save_keys(form, keys, user):
 def save_business(form=Depends(form_data), user=Depends(OWNER)):
     _save_keys(form, BUSINESS_KEYS, user)
     return RedirectResponse("/app/settings?saved=business#biz", status_code=303)
+
+
+@router.post("/docs")
+def save_docs(form=Depends(form_data), user=Depends(OWNER)):
+    """Document checklist per visa type – one paper per line (empty box = back to the default list)."""
+    keys = [(f"docs_{vt}", vt) for vt in DOC_CHECKLIST]
+    clean = {}
+    for key, _vt in keys:
+        if key in form:
+            lines = [" ".join(x.split())[:80] for x in (form.get(key) or "").splitlines() if x.strip()][:15]
+            clean[key] = "\n".join(dict.fromkeys(lines))
+    _save_keys(clean, keys, user)
+    return RedirectResponse("/app/settings?saved=docs#docs", status_code=303)
 
 
 @router.post("/money")

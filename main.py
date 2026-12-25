@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from fastapi import FastAPI, Request  # noqa: E402
-from fastapi.responses import HTMLResponse, RedirectResponse  # noqa: E402
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
 from starlette.middleware.gzip import GZipMiddleware  # noqa: E402
 from starlette.middleware.sessions import SessionMiddleware  # noqa: E402
@@ -104,6 +104,17 @@ async def forbidden(request: Request, exc):
 @app.exception_handler(404)
 async def not_found(request: Request, exc):
     return render(request, "errors/404.html", status_code=404)
+
+
+# installable staff app (PWA): the service worker must sit at the site root to cover /app
+@app.get("/sw.js", include_in_schema=False)
+def service_worker():
+    return FileResponse("static/js/sw.js", media_type="text/javascript", headers={"Cache-Control": "no-cache"})
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def manifest():
+    return FileResponse("static/manifest.webmanifest", media_type="application/manifest+json", headers={"Cache-Control": "no-cache"})
 
 
 @app.get("/health")

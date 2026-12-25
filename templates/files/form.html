@@ -69,7 +69,7 @@
       <input type="hidden" name="photo_saved" value="{{ kept }}">
       <span data-photo-note class="text-xs {{ 'text-red-700' if e.photo else 'text-slate-500' }}">{% if e.photo %}{{ e.photo }}{% elif kept %}Photo kept from your last try.{% endif %}</span>
     </div>
-    {% set lk = 'hx-get="/app/files/lookup" hx-trigger="input changed delay:600ms, change" hx-target="#lookup" hx-include="[name=passport_no],[name=mobile],[name=passport_expiry],[name=expected_travel],[name=customer_id]"' %}
+    {% set lk = 'hx-get="/app/files/lookup" hx-trigger="input changed delay:600ms, change" hx-target="#lookup" hx-include="[name=passport_no],[name=mobile],[name=passport_expiry],[name=expected_travel],[name=customer_id],[name=name],[name=dob]"' %}
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {{ input("name", "Full name (as on passport)", c.name, e.name, required=true, attrs='autocomplete="off"') }}
       {{ input("father_name", "Father's name", c.father_name, e.father_name, required=true) }}

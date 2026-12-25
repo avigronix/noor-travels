@@ -1,0 +1,21 @@
+{# Pop-up after a payment is saved: receipt + WhatsApp right here; the page behind refreshes its money (money-changed). #}
+{% extends "partials/_modal.html" %}
+{% block modal_title %}✓ {{ pay.amount | inr }} {{ 'received' if pay.direction == 'in' else 'paid out' }}{% endblock %}
+{% block modal_sub %}{{ target.label }}{% if pay.receipt_no %} · receipt {{ pay.receipt_no }}{% endif %}{% endblock %}
+{% block modal_body %}
+<dl class="grid grid-cols-3 gap-2 text-center mb-4">
+  <div class="rounded-xl bg-slate-50 px-2 py-3"><dt class="text-xs text-slate-500">To collect</dt><dd class="font-semibold">{{ totals.to_collect | inr }}</dd></div>
+  <div class="rounded-xl bg-green-50 px-2 py-3"><dt class="text-xs text-slate-500">Received</dt><dd class="font-semibold text-green-700">{{ totals.received | inr }}</dd></div>
+  <div class="rounded-xl {{ 'bg-red-50' if totals.balance > 0 else 'bg-green-50' }} px-2 py-3"><dt class="text-xs text-slate-500">Balance</dt>
+    <dd class="font-semibold {{ 'text-brand-red' if totals.balance > 0 else 'text-green-700' }}">{{ totals.balance | due }}</dd></div>
+</dl>
+<div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:justify-end">
+  {% if msg and msg.status == 'to_send' %}
+  <span id="msg-{{ msg.id }}" class="contents">
+    <a href="{{ wa_link(target.mobile, msg.body) }}" target="_blank" rel="noopener" data-wa-open="{{ msg.id }}"
+       class="h-11 inline-flex items-center justify-center px-4 rounded-lg bg-green-600 text-white text-sm font-semibold">Send receipt on WhatsApp</a>
+  </span>{% endif %}
+  {% if pay.receipt_no %}<a href="/app/payments/{{ pay.id }}/receipt" class="h-11 inline-flex items-center justify-center px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Open receipt</a>{% endif %}
+  <button type="button" data-close-modal class="h-11 px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold">Done</button>
+</div>
+{% endblock %}

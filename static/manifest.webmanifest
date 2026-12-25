@@ -1,0 +1,21 @@
+{
+  "name": "Noor Travels – Staff",
+  "short_name": "NTS",
+  "description": "Noor Travels Services staff app – files, tickets, payments, WhatsApp.",
+  "id": "/app",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0A2E57",
+  "icons": [
+    {"src": "/static/img/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/static/img/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/static/img/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "New registration", "url": "/app/files/new", "icons": [{"src": "/static/img/app/icon-192.png", "sizes": "192x192"}]},
+    {"name": "New ticket", "url": "/app/tickets/new", "icons": [{"src": "/static/img/app/icon-192.png", "sizes": "192x192"}]},
+    {"name": "WhatsApp to send", "url": "/app/messages", "icons": [{"src": "/static/img/app/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

@@ -18,8 +18,13 @@
   <script src="{{ asset('js/app.js') }}" defer></script>
 </head>
 {# hx-boost: every normal link and form becomes an AJAX swap of <body> – no full page reload #}
-<body hx-boost="true" hx-indicator="#page-loader" class="min-h-screen flex flex-col font-sans antialiased {% block body_class %}{% endblock %}">
+{# transition:true – page changes cross-fade (View Transitions; browsers without it just swap) #}
+<body hx-boost="true" hx-indicator="#page-loader" hx-swap="innerHTML transition:true" class="min-h-screen flex flex-col font-sans antialiased {% block body_class %}{% endblock %}">
   <div id="page-loader" class="htmx-indicator fixed inset-x-0 top-0 z-[70] h-[3px]"></div>
   {% block body %}{% endblock %}
+  <div id="offline-bar" hidden role="alert" class="fixed inset-x-0 top-0 z-[80] bg-amber-500 px-4 py-1.5 text-center text-sm font-semibold text-white">No internet – changes will not save until it is back.</div>
+  {# toasts (app.js toast()); data-flash = a message saved before a redirect (common/web.py flash) #}
+  <div id="toasts" aria-live="polite" data-flash="{{ flash or '' }}"
+       class="fixed z-[75] right-3 left-3 sm:left-auto bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-5 flex flex-col items-end gap-2 pointer-events-none"></div>
 </body>
 </html>

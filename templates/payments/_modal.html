@@ -1,0 +1,5 @@
+{# Record payment as a pop-up on the file / ticket / profile / balance list – no page change. #}
+{% extends "partials/_modal.html" %}
+{% block modal_title %}Record payment{% endblock %}
+{% block modal_sub %}{% if target %}{{ target.label }} · balance <strong class="text-brand-red">{{ target.totals.balance | due }}</strong> of {{ target.totals.to_collect | inr }}{% endif %}{% endblock %}
+{% block modal_body %}{% set modal = true %}{% include "payments/_form.html" %}{% endblock %}

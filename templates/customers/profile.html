@@ -24,7 +24,7 @@
     <a href="/app/tickets/new?customer_id={{ c.id }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-blue text-white text-sm font-semibold">New ticket</a>
     {% if dues %}
     {# one thing to pay → straight to the payment form; several → the list in the Payments card #}
-    <a href="{{ dues[0].href if dues | length == 1 else '#payments' }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold">Record payment</a>
+    <a href="{{ dues[0].href if dues | length == 1 else '#payments' }}" {% if dues | length == 1 %}hx-get="{{ dues[0].href }}&amp;modal=1" hx-target="#modal"{% endif %} class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold">Record payment</a>
     {% endif %}
     {% endif %}
     <a href="{{ wa_link(c.mobile, '') }}" target="_blank" rel="noopener" class="h-11 inline-flex items-center px-4 rounded-lg bg-green-600 text-white text-sm font-semibold">WhatsApp</a>
@@ -83,7 +83,7 @@
           {% for d in dues %}
           <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
             <span class="text-sm"><span class="font-semibold">{{ d.label }}</span> · balance <span class="font-semibold text-brand-red">{{ d.balance | inr }}</span></span>
-            <a href="{{ d.href }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-sm font-semibold">Record payment</a>
+            <a href="{{ d.href }}" hx-get="{{ d.href }}&amp;modal=1" hx-target="#modal" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-sm font-semibold">Record payment</a>
           </div>
           {% endfor %}
         </div>

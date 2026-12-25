@@ -349,6 +349,81 @@ def take_file_serial(conn, wanted=None, series="file"):
 
 OFFICE_PLACES = ("office", "kasia office", "office, kasia")
 PASSPORT_BACK_DAYS = 7          # the agency sends the stamped passport back about a week after "Visa done"
+PASSPORT_TRANSIT_DAYS = 5       # "On the way to …" with a courier longer than this → stuck (dashboard, file page)
+PASSPORT_AWAY_DAYS = 15         # at an agency / with the courier for stamping longer than this → stuck
+
+# Since when the passport is where it is (alias f): the latest courier entry, or the VFS date while it is
+# "With the courier for visa stamping". Same rule as auto_update_file. %% because callers pass params.
+PASSPORT_SINCE_SQL = """greatest(
+    (SELECT max(coalesce(m.received_on, m.sent_on)) FROM courier_movements m WHERE m.file_id = f.id AND m.item = 'passport'),
+    (SELECT (s.data->>'date')::date FROM file_services s WHERE s.file_id = f.id AND s.service = 'vfs'
+       AND f.passport_location LIKE 'With the courier%%' AND s.data->>'date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' LIMIT 1))"""
+PASSPORT_STUCK_SQL = f"""(f.status = 'active' AND f.passport_location <> 'Office' AND f.passport_location NOT LIKE 'With the customer%%'
+    AND {PASSPORT_SINCE_SQL} < current_date - CASE WHEN f.passport_location LIKE 'On the way%%'
+                                                   THEN {PASSPORT_TRANSIT_DAYS} ELSE {PASSPORT_AWAY_DAYS} END)"""
+
+
+def passport_stuck_days(place, since, today=None):
+    """Days the passport has been stuck past its limit at `place` since `since` (0 = fine). File page warning."""
+    if not since or not place or place == "Office" or place.startswith("With the customer"):
+        return 0
+    limit = PASSPORT_TRANSIT_DAYS if place.startswith("On the way") else PASSPORT_AWAY_DAYS
+    days = ((today or date.today()) - since).days
+    return days if days > limit else 0
+
+
+# ---- passport expiry, visa "use before" date, document checklist ----
+
+# Passport must be valid 6 months after travel (Gulf rule). Alias f (file) + c (customer). Travel = the next
+# booked flight, else the expected travel date, else today.
+PASSPORT_EXPIRY_SQL = """(f.status = 'active' AND c.passport_expiry < (coalesce(
+    (SELECT min(t.travel_date) FROM ticket_bookings t WHERE t.file_id = f.id AND t.status = 'booked' AND t.travel_date >= current_date),
+    f.expected_travel, current_date) + interval '6 months')::date)"""
+
+VISA_VALID_DAYS = 90       # a stamped work visa must be used within 90 days – the exact date can be typed on the file
+VISA_ALARM_DAYS = 30       # warn this many days before the visa's last day
+VISA_LAST_DAY_SQL = f"coalesce(f.visa_valid_until, f.visa_done_on + {VISA_VALID_DAYS})"
+# visa ends within 30 days (or has ended) and no ticket leaves on or before that day (alias f)
+VISA_ENDING_SQL = f"""(f.status = 'active' AND {VISA_LAST_DAY_SQL} <= current_date + {VISA_ALARM_DAYS}
+    AND NOT EXISTS (SELECT 1 FROM ticket_bookings t WHERE t.file_id = f.id AND t.status <> 'cancelled'
+                    AND t.travel_date <= {VISA_LAST_DAY_SQL}))"""
+
+
+def passport_expiry_warning(expiry, travel=None, today=None):
+    """Text for the red / amber strip, or None. `travel` = next flight or expected travel date."""
+    today = today or date.today()
+    if not expiry:
+        return None
+    if expiry < today:
+        return f"Passport EXPIRED on {expiry:%d %b %Y} – the customer needs a new passport."
+    base = travel if travel and travel > today else today
+    if expiry < base + timedelta(days=182):
+        return (f"Passport expires on {expiry:%d %b %Y} – less than 6 months after "
+                f"{'travel (' + base.strftime('%d %b %Y') + ')' if base != today else 'today'}. Gulf countries need 6 months.")
+    return None
+
+
+# Papers to collect, per visa type. The owner can change the list in Settings (one per line, key docs_<type>).
+DOC_CHECKLIST = {
+    "work": ["Original passport", "Photos (white background)", "Aadhaar card copy", "Trade / experience certificate"],
+    "umrah": ["Original passport", "Photos (white background)", "Aadhaar card copy", "Vaccination card"],
+    "family": ["Original passport", "Photos (white background)", "Aadhaar card copy", "Sponsor's Iqama copy",
+               "Marriage / birth certificate"],
+    "tourist": ["Original passport", "Photos (white background)", "Aadhaar card copy", "Bank statement"],
+}
+
+
+def doc_lists(conn=None):
+    """{visa_type: [document, ...]} – Settings first, defaults otherwise. One query."""
+    keys = [f"docs_{k}" for k in DOC_CHECKLIST]
+    sql = "SELECT key, value FROM settings WHERE key = ANY(%s)"
+    rows = conn.execute(sql, (keys,)).fetchall() if conn else fetch_all(sql, (keys,))
+    saved = {r["key"][5:]: [x.strip()[:80] for x in r["value"].splitlines() if x.strip()][:15] for r in rows}
+    return {k: saved.get(k) or v for k, v in DOC_CHECKLIST.items()}
+
+
+def docs_missing(lists, visa_type, received):
+    return [d for d in lists.get(visa_type, []) if d not in (received or [])]
 
 # When the flight leaves: the first leg of a booked ticket. A leg saved without a time (midnight) counts as
 # leaving at the end of that day, so the file is not closed in the morning of the travel day.

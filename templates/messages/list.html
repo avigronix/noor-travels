@@ -38,12 +38,39 @@
     <div id="rows">{% include "messages/_rows.html" %}</div>
   </div>
   {% if user.role != 'accountant' %}
-  <aside class="card p-4">
+  <aside class="flex flex-col gap-4">
+  <section class="card p-4">
     <h2 class="font-semibold mb-2">Prepare group messages</h2>
     <p class="text-sm text-slate-500 mb-3">One message per customer is added to the list – send them one by one.</p>
     <form method="post" action="/app/messages/group" class="flex flex-col gap-2">
       {% for k, label in groups %}<button name="group" value="{{ k }}" class="min-h-11 px-3 rounded-lg border border-slate-300 text-left text-sm font-semibold hover:bg-slate-50">{{ label }}</button>{% endfor %}
     </form>
+  </section>
+  {% if user.role == 'owner' and reach %}
+  {# Festival greeting – one message per phone number, after the work messages in the list (routes/messages.py prepare_festival).
+     Birthday wishes come by themselves at 9 am (jobs.py). #}
+  <section class="card p-4" aria-label="Festival greeting">
+    <h2 class="font-semibold mb-1">Festival greeting</h2>
+    <p class="text-sm text-slate-500 mb-3">Eid, New Year … – one message per phone number. Birthday wishes are added by themselves at 9 am.</p>
+    <form method="post" action="/app/messages/festival" class="flex flex-col gap-2">
+      <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Occasion
+        <select data-fill="#fest-text" class="h-11 px-2 rounded-lg border border-slate-300 bg-white font-normal">
+          <option value="">Choose to fill the text…</option>
+          {% for name, text in festivals %}<option data-text="{{ text }}">{{ name }}</option>{% endfor %}
+        </select></label>
+      <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Message
+        <textarea id="fest-text" name="greeting" rows="3" required minlength="5" maxlength="500" placeholder="Eid Mubarak! …"
+                  class="px-3 py-2 rounded-lg border border-slate-300 font-normal"></textarea>
+        <span class="text-xs font-normal text-slate-500">Sent as: “Dear Arif, <em>your text</em> – Noor Travels Services, Kasia”</span></label>
+      <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Send to
+        <select name="audience" class="h-11 px-2 rounded-lg border border-slate-300 bg-white font-normal">
+          {% for k, (label, _sql) in audiences.items() %}<option value="{{ k }}" {{ 'selected' if k == 'year' }}>{{ label }} ({{ reach[k] }})</option>{% endfor %}
+        </select></label>
+      <p class="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs text-amber-900">Send 20–30 at a time with a short break – WhatsApp can block a number that sends many same messages very fast.</p>
+      <button class="h-11 rounded-lg bg-green-600 text-white text-sm font-semibold" data-confirm="Add this greeting to the To-send list?">Prepare greetings</button>
+    </form>
+  </section>
+  {% endif %}
   </aside>
   {% endif %}
 </div>

@@ -86,6 +86,24 @@ def travel_reminders(conn, now):
     return n
 
 
+def birthday_messages(conn, now):
+    """Birthday wish at 9 am on the day (once a year per customer). 29 Feb birthdays get it on 28 Feb in other years."""
+    today = now.date()
+    days = [today.strftime("%m-%d")]
+    if days[0] == "02-28" and not (today.year % 4 == 0 and (today.year % 100 != 0 or today.year % 400 == 0)):
+        days.append("02-29")
+    rows = conn.execute("""SELECT id FROM customers WHERE whatsapp_consent AND dob IS NOT NULL AND to_char(dob, 'MM-DD') = ANY(%s)
+                           ORDER BY id LIMIT 500""", (days,)).fetchall()
+    at = datetime.combine(today, datetime.min.time(), tzinfo=IST).replace(hour=9)
+    # a wish is only worth sending on the day (festival: within 3 days) – old unsent ones leave the list
+    conn.execute("""UPDATE messages SET status = 'skipped', done_at = now() WHERE status = 'to_send'
+                    AND ((trigger = 'birthday' AND due_at < %s) OR (trigger = 'festival' AND due_at < %s))""",
+                 (datetime.combine(today, datetime.min.time(), tzinfo=IST),
+                  datetime.combine(today - timedelta(days=3), datetime.min.time(), tzinfo=IST)))
+    return sum(bool(queue_message(conn, "birthday", r["id"], due_at=at, dedupe_key=f"bday:{r['id']}:{today.year}"))
+               for r in rows)
+
+
 def auto_files(conn):
     """Passport place and Departed follow the VFS / visa-done / flight dates (common/stages.py auto_update_file),
     so lists and the dashboard are right even for files nobody opened today."""
@@ -102,7 +120,8 @@ def run_once():
         departed = auto_files(conn)
     with transaction() as conn:
         counts = {"auto_departed": departed, "appointments": appointment_reminders(conn, now),
-                  "balance": balance_reminders(conn, now), "travel": travel_reminders(conn, now)}
+                  "balance": balance_reminders(conn, now), "travel": travel_reminders(conn, now),
+                  "birthdays": birthday_messages(conn, now)}
     print(f"{now:%Y-%m-%d %H:%M} jobs: {counts}", flush=True)
     return counts
 

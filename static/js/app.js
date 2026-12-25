@@ -82,7 +82,9 @@ document.addEventListener("visibilitychange", () => {
   if (!id || !window.htmx) return;
   setTimeout(() => {
     if (window.confirm("Did you send the WhatsApp message?")) {
-      htmx.ajax("POST", `/app/messages/${id}/sent`, { target: `#msg-${id}`, swap: "outerHTML" }).then(() => {
+      const inQueue = document.querySelector(`#msg-${id}[data-queue-item]`);
+      htmx.ajax("POST", `/app/messages/${id}/sent`, { target: `#msg-${id}`, swap: inQueue ? "delete swap:200ms" : "outerHTML" }).then(() => {
+        if (inQueue) setTimeout(nextInQueue, 260);
         const card = document.getElementById(`msgc-${id}`);       // same message drawn again as a phone card
         if (card) card.outerHTML = '<p class="text-sm text-slate-600">✓ Marked sent.</p>';
       }).catch(() => {});
@@ -682,3 +684,148 @@ function initHeroSlider(root) {
 }
 document.addEventListener("DOMContentLoaded", () => initHeroSlider(document));
 document.addEventListener("htmx:load", (e) => initHeroSlider(e.detail.elt));
+
+// ---------- toasts: small "✓ Saved" at the bottom, gone after a few seconds ----------
+// From the server: HX-Trigger {"toast": "Saved"} on HTMX answers, or flash() in the session after a redirect
+// (rendered as data-flash on #toasts). From JS: toast("text", "error").
+function toast(text, tone, action) {
+  const box = document.getElementById("toasts");
+  if (!box || !text) return;
+  const el = document.createElement("div");
+  el.setAttribute("role", tone === "error" ? "alert" : "status");
+  el.className = "toast " + (tone === "error" ? "toast-error" : "toast-ok");
+  el.textContent = (tone === "error" ? "⚠ " : "✓ ") + text;
+  if (action) {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "toast-btn"; b.textContent = action.label;
+    b.addEventListener("click", () => { el.remove(); action.run(); });
+    el.appendChild(b);
+  }
+  box.appendChild(el);
+  setTimeout(() => { el.classList.add("toast-out"); setTimeout(() => el.remove(), 300); }, tone === "error" ? 7000 : 3200);
+}
+document.addEventListener("toast", (e) => toast(e.detail && e.detail.value));
+function showFlash() {
+  const box = document.getElementById("toasts");
+  if (box && box.dataset.flash) { toast(box.dataset.flash); box.dataset.flash = ""; }
+}
+document.addEventListener("DOMContentLoaded", showFlash);
+document.addEventListener("htmx:afterSettle", showFlash);
+
+// ---------- slow or no internet: say so instead of a button that seems to do nothing ----------
+if (window.htmx) htmx.config.timeout = 25000;    // a request that hangs on a weak network ends with a message, not forever
+
+// new content swapped into the page fades up (rows, panels, pop-ups) – a class, so it is clickable at once
+document.addEventListener("htmx:load", (e) => {
+  const el = e.detail.elt;
+  if (!el.classList || el.id === "main" || !el.closest("#main, #modal")) return;
+  el.classList.add("fx-in");
+  el.addEventListener("animationend", () => el.classList.remove("fx-in"), { once: true });
+});
+function netProblem(e, text) {
+  const cfg = e.detail.requestConfig || {};
+  const path = (e.detail.pathInfo && e.detail.pathInfo.requestPath) || "";
+  if (cfg.verb === "get" && path) {
+    // a page or list that did not load: offer to try again
+    toast(text, "error", { label: "Retry", run: () => (cfg.boosted ? (location.href = path) : htmx.ajax("GET", path, { source: e.detail.elt, target: cfg.target })) });
+  } else {
+    toast(text + " Nothing was saved – press the button again.", "error");
+  }
+}
+document.addEventListener("htmx:sendError", (e) => netProblem(e, navigator.onLine === false ? "No internet." : "Could not reach the server – internet slow?"));
+document.addEventListener("htmx:timeout", (e) => netProblem(e, "Internet is slow – the server did not answer in time."));
+document.addEventListener("htmx:responseError", (e) => {
+  const s = e.detail.xhr ? e.detail.xhr.status : 0;
+  const text = { 403: "You are not allowed to do this.", 404: "Not found – it may have been deleted.", 413: "File too large (max 5 MB).",
+                 401: "Logged out – please log in again." }[s] || "Something went wrong on the server (error " + s + "). Try again.";
+  if (s === 401) { location.href = "/login"; return; }
+  toast(text, "error");
+});
+function syncOnline() {
+  const bar = document.getElementById("offline-bar");
+  if (bar) bar.hidden = navigator.onLine !== false;
+}
+window.addEventListener("online", () => { syncOnline(); toast("Back online"); });
+window.addEventListener("offline", syncOnline);
+document.addEventListener("DOMContentLoaded", syncOnline);
+
+// ---------- a <select data-fill="#box"> puts the chosen option's data-text into the box (festival greeting) ----------
+document.addEventListener("change", (e) => {
+  const sel = e.target.closest && e.target.closest("select[data-fill]");
+  if (!sel) return;
+  const box = document.querySelector(sel.dataset.fill), opt = sel.selectedOptions[0];
+  if (box && opt && opt.dataset.text) { box.value = opt.dataset.text; box.focus(); }
+});
+
+// ---------- after a payment in the pop-up (money-changed) or a date that moves warnings (page-changed):
+// the page behind reloads its #main (balance, received, lists, alerts) ----------
+["money-changed", "page-changed"].forEach((ev) => document.addEventListener(ev, () => {
+  if (!document.getElementById("main")) return;
+  htmx.ajax("GET", location.pathname + location.search, { target: "#main", select: "#main", swap: "outerHTML", headers: { "HX-Boosted": "true" } });
+}));
+
+// ---------- live badges: WhatsApp to send / new enquiries, every minute while the tab is open ----------
+function setBadges(c) {
+  $$("[data-badge]").forEach((b) => {
+    const n = c[b.dataset.badge];
+    if (n === undefined) return;
+    if (String(n) !== b.textContent.trim() && n > Number(b.textContent || 0)) {
+      b.classList.remove("badge-pop"); void b.offsetWidth; b.classList.add("badge-pop");     // a new one came in
+    }
+    b.textContent = n; b.hidden = !n;
+  });
+}
+async function pollBadges() {
+  if (document.visibilityState !== "visible" || !document.querySelector("[data-badge]")) return;
+  try {
+    const r = await fetch("/app/nav-counts", { headers: { Accept: "application/json" }, credentials: "same-origin" });
+    if (r.ok) setBadges(await r.json());
+  } catch (_) { /* offline – the bar already says so */ }
+}
+setInterval(pollBadges, 60000);
+document.addEventListener("visibilitychange", pollBadges);
+
+// ---------- WhatsApp To-send list: a message marked sent / skipped fades away, the next one is ready ----------
+function nextInQueue() {
+  const next = document.querySelector("[data-queue-item]:not(.htmx-swapping)");
+  pollBadges();
+  if (!next) {                     // this page is done: bring the next messages (or "All messages sent")
+    if (document.getElementById("rows")) htmx.ajax("GET", location.pathname + location.search, { target: "#rows" });
+    return;
+  }
+  $$(".queue-next").forEach((x) => x.classList.remove("queue-next"));
+  next.classList.add("queue-next");
+  next.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  const send = next.querySelector("[data-wa-open]");
+  if (send) send.focus({ preventScroll: true });
+}
+document.addEventListener("htmx:afterRequest", (e) => {
+  if (e.detail.successful && e.detail.elt.matches && e.detail.elt.matches("[data-queue-btn]")) setTimeout(nextInQueue, 260);
+});
+
+// quick edit on the file page: Esc = Cancel
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || $("[data-modal]")) return;
+  const form = (e.target.closest && e.target.closest("[data-inline] form")) || $("[data-inline] form");
+  const cancel = form && form.querySelector("[data-inline-cancel]");
+  if (cancel) { e.preventDefault(); cancel.click(); }
+});
+
+// ---------- installable app (PWA): service worker + "Install NTS app" in the More menu ----------
+if ("serviceWorker" in navigator && location.pathname.startsWith("/app")) {
+  window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js").catch(() => {}));
+}
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault(); installPrompt = e;
+  $$("[data-install]").forEach((b) => { b.hidden = false; });
+});
+document.addEventListener("click", async (e) => {
+  if (!e.target.closest("[data-install]") || !installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice;
+  installPrompt = null;
+  $$("[data-install]").forEach((b) => { b.hidden = true; });
+});
+window.addEventListener("appinstalled", () => toast("NTS app installed – open it from the home screen"));
+document.addEventListener("htmx:load", () => { if (installPrompt) $$("[data-install]").forEach((b) => { b.hidden = false; }); });

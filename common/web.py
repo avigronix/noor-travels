@@ -61,8 +61,15 @@ def render(request: Request, template, context=None, partial=None, status_code=2
         return render(request, "customers/list.html", ctx, partial="customers/_rows.html")
     """
     ctx = {"request": request, "user": getattr(request.state, "user", None), **(context or {})}
+    if "session" in request.scope and request.session.get("flash"):
+        ctx.setdefault("flash", request.session.pop("flash"))
     name = partial if (partial and is_htmx_partial(request)) else template
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)
+
+
+def flash(request: Request, text: str):
+    """A toast shown on the next page (after a save that redirects): "✓ Saved"."""
+    request.session["flash"] = text
 
 
 def pager(page: int = Query(1), per_page: int = Query(25)):

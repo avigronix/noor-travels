@@ -40,9 +40,9 @@
       {{ select("pay", "Payment", [("due","Balance due"),("paid","Fully paid")], pay, blank="Any payment") }}
       {% set staff_opts = [] %}{% for s in staff %}{% set _ = staff_opts.append((s.id, s.name)) %}{% endfor %}
       {{ select("assigned", "Handled by", staff_opts, assigned, blank="All staff") }}
-      {{ select("passport", "Passport", [("out","Outside the office")], passport, blank="Anywhere") }}
+      {{ select("passport", "Passport", [("out","Outside the office"),("stuck","Stuck (courier 5+ / agency 15+ days)")], passport, blank="Anywhere") }}
       {{ select("visa_done", "Visa done", [("month","This month")], visa_done, blank="Any time") }}
-      {{ select("alert", "Needs attention", [("courier","Courier not received in 3 days"),("ppt","Passport not back 7 days after visa"),("stuck","No update for 7+ days"),("failed","Medical unfit / test failed")], alert, blank="—") }}
+      {{ select("alert", "Needs attention", [("courier","Courier not received in 3 days"),("ppt","Passport not back 7 days after visa"),("stuck","No update for 7+ days"),("failed","Medical unfit / test failed"),("expiry","Passport not valid 6 months after travel"),("visa","Visa ending – no ticket yet")], alert, blank="—") }}
     </div>
   </details>
 </form>

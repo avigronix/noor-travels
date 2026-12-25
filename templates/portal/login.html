@@ -8,18 +8,19 @@
     <a href="/" class="block mb-6"><img src="{{ asset('img/logo-sm.webp') }}" alt="{{ biz.name }}" class="h-14 mx-auto"></a>
     <form method="post" action="/my" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-6 flex flex-col gap-4">
       <div><h1 class="font-display text-xl font-semibold text-brand-navy">Check your file status</h1>
-        <p class="text-sm text-slate-600">See your visa file status, next appointment and payments.</p></div>
+        <p class="text-sm text-slate-600">अपनी फ़ाइल का स्टेटस, अगली अपॉइंटमेंट और पेमेंट देखिए।</p>
+        <p class="text-xs text-slate-500">See your visa file status, next appointment and payments.</p></div>
       {% if error %}<p class="rounded-lg bg-red-50 text-red-700 text-sm px-3 py-2" role="alert">{{ error }}</p>{% endif %}
       <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Mobile number
         <span class="flex items-center h-11 rounded-lg border border-slate-300 focus-within:border-brand-blue overflow-hidden">
           <span class="px-3 text-slate-500 border-r border-slate-200">+91</span>
           <input name="mobile" type="tel" inputmode="numeric" maxlength="14" value="{{ mobile or '' }}" required autocomplete="tel" class="flex-1 min-w-0 h-full px-3 outline-none font-normal">
         </span>
-        <span class="text-xs font-normal text-slate-500">The number you gave at the office.</span>
+        <span class="text-xs font-normal text-slate-500">वही नंबर जो ऑफ़िस में दिया था।</span>
       </label>
       <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">Date of birth
         <input name="dob" type="date" value="{{ dob or '' }}" required class="h-11 px-3 rounded-lg border border-slate-300 font-normal">
-        <span class="text-xs font-normal text-slate-500">As written on your passport.</span>
+        <span class="text-xs font-normal text-slate-500">जैसी पासपोर्ट पर लिखी है।</span>
       </label>
       <button class="w-full h-12 rounded-lg bg-brand-red text-white font-semibold">View my file</button>
       <p class="text-center text-sm text-slate-500">Need help? {{ biz.name }}, Kasia</p>

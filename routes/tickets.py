@@ -4,7 +4,7 @@ One booking = one or more passengers + one or more legs (FR-7.2). Tickets booked
 file_id and show in the file, here and on the customer profile (FR-7.5, FR-17.5).
 """
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse, Response
@@ -15,8 +15,9 @@ from common.messages import IST, queue_balance_message, queue_message
 from common.money import BOOKING_BALANCE_SQL, booking_totals, file_totals, next_receipt_no
 from common.phones import join_mobile
 from common.airports import airline_from_flight, airport_code, clean_flight
-from common.stages import STATES, refresh_file_stage, setting, take_file_serial, ticket_block, to_date, to_time
-from common.web import form_data, num, pager, render
+from common.stages import (STATES, passport_expiry_warning, refresh_file_stage, setting, take_file_serial, ticket_block,
+                           to_date, to_time)
+from common.web import flash, form_data, num, pager, render
 
 router = APIRouter(prefix="/app/tickets", tags=["tickets"])
 WRITE = require_role("owner", "staff")
@@ -348,8 +349,11 @@ def ticket_detail(booking_id: int, request: Request, msg: int | None = None, nom
     toast = fetch_one("SELECT * FROM messages WHERE id = %s AND booking_id = %s", (msg, booking_id)) if msg else None
     # a visa-file ticket is paid on the file: its balance (and the balance message) is the file's
     ft = file_totals(b["file_id"]) if b["file_id"] else None
+    if b["status"] == "booked":            # passport must be valid 6 months after the flight
+        for p in pax:
+            p["expiry_warn"] = passport_expiry_warning(p["passport_expiry"], b["travel_date"])
     return render(request, "tickets/detail.html", {"b": b, "pax": pax, "legs": legs, "t": booking_totals(booking_id),
-                                                    "file_balance": ft["balance"] if ft else None, "nomsg": nomsg,
+                                                    "file_balance": ft["balance"] if ft else None, "nomsg": nomsg, "today": date.today(),
                                                     "payments": payments, "messages": messages, "toast": toast,
                                                     "active": "tickets"})
 
@@ -409,4 +413,6 @@ def save_ticket(booking_id: int, request: Request, form=Depends(form_data), user
         changed = (b["pnr"], b["travel_date"]) != (nb["pnr"], nb["travel_date"])
         msg = _queue_ticket_messages(conn, nb, legs, {"send_details": changed, "travel_reminder": changed}, first=False) if changed else None
         audit(user["id"], "update", "ticket", booking_id, {"status": status, "pnr": nb["pnr"]}, conn=conn)
+    if not msg:
+        flash(request, "Ticket saved")
     return RedirectResponse(f"/app/tickets/{booking_id}" + (f"?msg={msg['id']}" if msg else ""), status_code=303)

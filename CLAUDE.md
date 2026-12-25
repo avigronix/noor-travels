@@ -91,6 +91,18 @@ If an area grows real business logic shared by 2+ routes (e.g. money totals, mes
 - Forms: macros `input / select / btn` in `partials/_fields.html`; sticky save bar on phones must sit above the tab bar
   (`bottom-[calc(3.5rem+env(safe-area-inset-bottom))] lg:static`).
 - Grids that change columns need a base `grid-cols-1` (otherwise phones overflow sideways).
+- Feedback: toasts – `HX-Trigger: {"toast": "Saved"}` on HTMX answers, `flash(request, "Saved")` (common/web.py) before a
+  redirect. Network / server errors already show a toast with Retry (app.js) – do not add your own.
+- Pop-ups load into `#modal` (`hx-get … hx-target="#modal"`, shell `partials/_modal.html`). After a money change send
+  `HX-Trigger: {"money-changed": true}` – the page behind reloads its `#main`. Record payment = `payments/new?…&modal=1`.
+- Quick edit of one value without the edit form: `files/_inline.html` + `/app/files/{id}/inline/{field}` (pencil → Save).
+- Badges with `data-badge="to_send|enquiries"` are refreshed every minute from `/app/nav-counts`.
+- Alert rules live in `common/stages.py` as SQL fragments (alias `f`, `c`): `PASSPORT_STUCK_SQL`, `PASSPORT_EXPIRY_SQL`
+  (6 months after travel), `VISA_ENDING_SQL` (`visa_valid_until` or Visa Done + 90 days); reuse them in lists, dashboard, file page.
+  Document checklist = `doc_lists()` (Settings → `docs_<visa type>`) + `files.docs_received`. Enquiry call-back = `routes/enquiries.py ENQ_DUE_SQL`.
+  `HX-Trigger: {"page-changed": true}` reloads `#main` like money-changed (used when a date moves the warnings).
+- Greetings: `birthday` (jobs.py, 9 am) and `festival` (owner, Messages page, one per mobile) are queued like any message,
+  shown after work messages, and auto-skipped when old. Keep bulk features owner-only with a per-day dedupe key.
 - Assets: always `{{ asset('path') }}` (adds ?v=hash → cached a year). Logo in UI: `img/logo-sm.webp`
   (`logo-md.webp` for big places and print; the original PNGs are not in git). Fonts are self-hosted in `static/fonts/`.
 - After changing classes in templates, rebuild `static/css/app.css` (it is committed).

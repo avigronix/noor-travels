@@ -206,6 +206,20 @@
   </div>
 </section>
 
+{# ================= FILE STATUS: the customer portal (/my, mobile + date of birth) ================= #}
+<section aria-label="Check your file status" class="max-w-[1200px] mx-auto px-4 pt-16 sm:pt-20">
+  <div data-reveal class="rounded-3xl border border-slate-200 bg-white p-6 sm:p-8 flex flex-col gap-5 md:flex-row md:items-center md:justify-between shadow-sm">
+    <div class="flex items-start gap-4">
+      <span class="shrink-0 grid place-items-center w-12 h-12 rounded-2xl bg-brand-navy text-white">{{ icon('search') }}</span>
+      <div>
+        <h2 class="font-display text-xl sm:text-2xl font-semibold text-brand-navy">आपकी फ़ाइल कहाँ तक पहुँची?</h2>
+        <p class="mt-1 text-slate-600 leading-relaxed">मोबाइल नंबर और जन्मतिथि डालिए – फ़ाइल का हर कदम, अगली अपॉइंटमेंट, पासपोर्ट कहाँ है और पेमेंट की रसीदें खुद देखिए। ऑफ़िस फ़ोन करने की ज़रूरत नहीं।</p>
+      </div>
+    </div>
+    <a href="/my" class="shrink-0 h-12 inline-flex items-center justify-center gap-2 px-6 rounded-xl bg-brand-red text-white font-semibold hover:bg-brand-red/90">फ़ाइल स्टेटस देखिए {{ icon('arrow-right', 'icon-sm') }}</a>
+  </div>
+</section>
+
 {# ================= WHY US: passport photo + facts ================= #}
 <section aria-label="Why choose us" class="max-w-[1200px] mx-auto px-4 py-16 sm:py-20 grid grid-cols-1 gap-12 lg:grid-cols-2 items-center">
   <div data-reveal="left" class="relative order-2 lg:order-1">

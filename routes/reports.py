@@ -14,9 +14,9 @@ from fastapi.responses import RedirectResponse, StreamingResponse
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, paginate, stream, transaction
 from common.messages import queue_balance_message
-from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL
+from common.money import BOOKING_BALANCE_SQL, FILE_BALANCE_SQL, due_totals_sql
 from common.stages import to_date
-from common.web import pager, render
+from common.web import inr, pager, render, wa_link
 
 router = APIRouter(prefix="/app/reports", tags=["reports"])
 
@@ -70,7 +70,7 @@ REPORTS = {
                            ORDER BY m.id DESC LIMIT 1) pm ON true
         WHERE x.balance > 0 ORDER BY x.balance DESC, x.item
     """, [("name", "Customer", "customer"), ("mobile", "Mobile", "text"), ("item", "File / ticket", "item"), ("status", "Status", "title"),
-          ("balance", "Balance (₹)", "inr"), ("last_sent", "Last balance message", "date"), ("msg_id", "WhatsApp", "balance_msg")], set(), False),
+          ("balance", "Balance (₹)", "inr"), ("last_sent", "Last balance message", "date"), ("msg_id", "Actions", "balance_msg")], set(), False),
 
     "payable": ("Payable to centres & agencies", """
         SELECT f.id AS file_id, f.serial_no, c.name, ch.cost, coalesce(pd.paid, 0) AS paid, ch.cost - coalesce(pd.paid, 0) AS payable
@@ -132,6 +132,25 @@ REPORTS = {
         WHERE f.status = 'active' AND f.passport_location <> 'Office' ORDER BY since NULLS LAST
     """, [("serial_no", "File", "file"), ("name", "Customer", "text"), ("mobile", "Mobile", "text"), ("passport_location", "Where", "text"),
           ("since", "Since", "date")], set(), False),
+
+    # owner only: what each person did in the period (who opened, collected, sent, finished stages)
+    "staff": ("Staff work", """
+        SELECT u.name, u.role,
+          (SELECT count(*) FROM files f WHERE f.created_by = u.id AND f.created_at::date BETWEEN %(start)s AND %(end)s)       AS files_opened,
+          (SELECT count(*) FROM files f WHERE f.assigned_to = u.id AND f.status = 'active')                                   AS active_files,
+          (SELECT count(*) FROM ticket_bookings t WHERE t.created_by = u.id AND t.created_at::date BETWEEN %(start)s AND %(end)s) AS tickets,
+          (SELECT count(*) FROM audit_log a WHERE a.user_id = u.id AND a.action = 'stage_done'
+             AND a.created_at::date BETWEEN %(start)s AND %(end)s)                                                            AS stages_done,
+          (SELECT coalesce(sum(p.amount), 0) FROM payments p WHERE p.created_by = u.id AND p.direction = 'in'
+             AND p.paid_on BETWEEN %(start)s AND %(end)s)                                                                     AS collected,
+          (SELECT coalesce(sum(p.amount), 0) FROM payments p WHERE p.created_by = u.id AND p.direction = 'in' AND p.mode = 'cash'
+             AND p.paid_on BETWEEN %(start)s AND %(end)s)                                                                     AS cash,
+          (SELECT count(*) FROM messages m WHERE m.done_by = u.id AND m.status = 'sent'
+             AND m.done_at::date BETWEEN %(start)s AND %(end)s)                                                               AS messages_sent
+        FROM users u WHERE u.is_active ORDER BY collected DESC, files_opened DESC, u.name
+    """, [("name", "Staff", "text"), ("role", "Role", "title"), ("files_opened", "Files opened", "n"), ("active_files", "Active files now", "n"),
+          ("tickets", "Tickets", "n"), ("stages_done", "Stages done", "n"), ("collected", "Collected (₹)", "inr"), ("cash", "of it cash (₹)", "inr"),
+          ("messages_sent", "WhatsApp sent", "n")], set(), True),
 
     "messages": ("Messages sent", f"""
         SELECT m.month,
@@ -216,6 +235,25 @@ _DAY_ROWS = f"""
 """
 
 
+def _day_summary(d, accounts, cash_by_staff, total):
+    """The day in a few lines for the owner's WhatsApp (free wa.me link, FR-11.1)."""
+    n = fetch_one("""SELECT (SELECT count(*) FROM files WHERE created_at::date = %(d)s) AS files,
+                            (SELECT count(*) FROM ticket_bookings WHERE created_at::date = %(d)s) AS tickets,
+                            (SELECT count(*) FROM audit_log WHERE entity = 'file' AND action IN ('departed', 'auto_departed')
+                               AND created_at::date = %(d)s) AS departed""", {"d": d})
+    due = fetch_one(due_totals_sql("f.status = 'active'", "t.file_id IS NULL AND t.status <> 'cancelled'"))
+    split = ", ".join(f"{a['account'].split(',')[0]} {inr(a['money_in'])}" for a in accounts if a["money_in"])
+    lines = [f"*Noor Travels – {d.strftime('%d %b %Y')}*", "",
+             f"Received: {inr(total['in'])}" + (f" ({split})" if split else ""),
+             f"Paid out: {inr(total['out'])}",
+             f"Net: {inr(total['in'] - total['out'])}"]
+    if cash_by_staff:
+        lines.append("Cash with: " + ", ".join(f"{s['staff']} {inr(s['cash_in'] - s['cash_out'])}" for s in cash_by_staff))
+    lines += ["", f"New files: {n['files']} · Tickets: {n['tickets']} · Departed: {n['departed']}",
+              f"Balance due now: {inr(due['amount'])} ({due['customers']} customers)"]
+    return "\n".join(lines)
+
+
 def _day(day):
     from common.stages import to_date
     return to_date(day) or date.today()
@@ -239,7 +277,9 @@ def daybook(request: Request, day: str = "", pg: dict = Depends(pager), user=Dep
         WHERE p.paid_on = %s AND p.mode = 'cash' GROUP BY 1 ORDER BY 1 LIMIT 20
     """, (d,))
     total = {"in": sum(a["money_in"] for a in accounts), "out": sum(a["money_out"] for a in accounts)}
+    owner = fetch_one("SELECT mobile FROM users WHERE role = 'owner' AND is_active AND coalesce(mobile, '') <> '' ORDER BY id LIMIT 1")
     return render(request, "reports/daybook.html", {
+        "summary_link": wa_link(owner["mobile"] if owner else "", _day_summary(d, accounts, cash_by_staff, total)),
         "d": d, "prev": d - timedelta(days=1), "next": d + timedelta(days=1) if d < date.today() else None,
         "accounts": accounts, "cash_by_staff": cash_by_staff, "total": total,
         "result": paginate(_DAY_ROWS, {"day": d}, **pg), "tabs": _tabs(user), "name": "daybook", "active": "reports",

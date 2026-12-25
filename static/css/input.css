@@ -218,3 +218,37 @@
   .sb-mini [data-sidebar] .side-badge { position: absolute; top: .2rem; right: .35rem; min-width: 1rem; height: 1rem; padding: 0 .25rem; font-size: .6rem; }
   .sb-mini [data-sidebar] .sb-user { flex-direction: column; gap: .35rem; padding: .25rem 0; }
 }
+
+/* ---------- toasts, live badges, smooth swaps (premium feel; all honour reduced motion) ---------- */
+@layer components {
+  .toast { pointer-events: auto; display: flex; align-items: center; gap: .75rem; max-width: 26rem; padding: .7rem 1rem;
+           border-radius: .9rem; font-size: .875rem; font-weight: 600; box-shadow: 0 10px 30px -8px rgb(15 23 42 / .35);
+           animation: toast-in .22s ease-out both; }
+  .toast-ok { background: #0A2E57; color: #fff; }
+  .toast-error { background: #fff; color: #991B1B; border: 1px solid #FECACA; }
+  .toast-btn { margin-left: auto; min-height: 2.25rem; padding: 0 .75rem; border-radius: .6rem; background: #991B1B; color: #fff; font-weight: 700; }
+  .toast-out { opacity: 0; transform: translateY(6px); transition: opacity .25s, transform .25s; }
+}
+[data-badge][hidden], #offline-bar[hidden], [data-install][hidden] { display: none !important; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes badge-pop { 40% { transform: scale(1.45); } }
+@keyframes fx-in { from { opacity: .35; transform: translateY(3px); } }
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .badge-pop { animation: badge-pop .5s ease-out; }
+  /* new content swapped in by HTMX fades up (rows, panels); the pop-up card slides up */
+  .fx-in:not([data-modal]) { animation: fx-in .22s ease-out both; }
+  [data-modal].fx-in > div { animation: modal-in .22s ease-out both; }
+  /* rows that leave (hx-swap="outerHTML swap:200ms") fade out */
+  .htmx-swapping { opacity: 0; transition: opacity .2s ease-out; }
+  /* page change: content cross-fades, the sidebar / top bar stay still */
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+  [data-sidebar] { view-transition-name: sidebar; }
+}
+/* record payment: "Received from candidate" shows Against / Received into, "Paid to …" shows Paid to */
+[data-pay-form]:has([data-pay-direction][value="in"]:checked) [data-for="out"],
+[data-pay-form]:has([data-pay-direction][value="out"]:checked) [data-for="in"] { display: none; }
+/* a pop-up is open: toasts go to the top so they never cover its buttons */
+body:has(#modal [data-modal]) #toasts { top: calc(.75rem + env(safe-area-inset-top)); bottom: auto; }
+/* WhatsApp queue: the message to send next */
+.queue-next { box-shadow: 0 0 0 2px rgb(22 163 74 / .45), 0 10px 25px -12px rgb(22 163 74 / .5); }

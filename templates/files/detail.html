@@ -28,13 +28,48 @@
     <a href="{{ wa_link(c.mobile, '') }}" target="_blank" rel="noopener" class="h-11 inline-flex items-center px-4 rounded-lg bg-green-600 text-white text-sm font-semibold">WhatsApp</a>
     {% if can_write %}
     <a href="/app/files/{{ f.id }}/edit" class="h-11 inline-flex items-center px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Edit profile &amp; services</a>
-    <a href="/app/payments/new?file_id={{ f.id }}" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-red text-white text-sm font-semibold">Record payment</a>
+    <a href="/app/payments/new?file_id={{ f.id }}" hx-get="/app/payments/new?file_id={{ f.id }}&amp;modal=1" hx-target="#modal" class="h-11 inline-flex items-center px-4 rounded-lg bg-brand-red text-white text-sm font-semibold">Record payment</a>
     {% endif %}
     <button type="button" data-print class="h-11 inline-flex items-center px-4 rounded-lg border border-slate-300 bg-white text-sm font-semibold">Print file</button>
   </div>
 </div>
 
 {% include "files/_money.html" %}
+{% if flight_due %}
+{# flight booked and money still due – collect before the customer leaves #}
+<div role="alert" class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm
+            {{ 'border-red-300 bg-red-50 text-red-900' if flight_due.days <= 7 else 'border-amber-200 bg-amber-50 text-amber-900' }}">
+  <span><strong>Flight {{ 'TODAY' if flight_due.days == 0 else 'tomorrow' if flight_due.days == 1 else 'in ' ~ flight_due.days ~ ' days' }}</strong>
+    ({{ flight_due.on | dmy }}) – balance <strong>{{ t.balance | inr }}</strong> still due. Collect it before the customer flies.</span>
+  {% if can_write %}
+  <span class="flex gap-2">
+    <button type="button" hx-post="/app/files/{{ f.id }}/balance-message" hx-target="#stages" hx-swap="outerHTML"
+            class="h-10 px-3 rounded-lg border border-red-200 bg-white text-xs font-semibold text-red-700">Balance message</button>
+    <a href="/app/payments/new?file_id={{ f.id }}" hx-get="/app/payments/new?file_id={{ f.id }}&amp;modal=1" hx-target="#modal"
+       class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-xs font-semibold">Record payment</a>
+  </span>{% endif %}
+</div>
+{% endif %}
+{% if pp_expiry %}
+<div role="alert" class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-300 bg-red-50 px-4 py-2.5 text-sm text-red-900">
+  <span>{{ icon('passport', 'icon-sm inline -mt-0.5') }} <strong>{{ pp_expiry }}</strong></span>
+  {% if can_write %}<a href="/app/files/{{ f.id }}/edit" class="h-10 inline-flex items-center px-3 rounded-lg border border-red-200 bg-white text-xs font-semibold text-red-700">Update passport</a>{% endif %}
+</div>
+{% endif %}
+{% if visa_end %}
+{# visa must be used before its last day – flight not booked yet, or booked after that day #}
+<div role="alert" class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-4 py-2.5 text-sm
+            {{ 'border-red-300 bg-red-50 text-red-900' if visa_end.late_flight or visa_end.days <= 15 else 'border-amber-200 bg-amber-50 text-amber-900' }}">
+  {% if visa_end.late_flight %}
+  <span><strong>Flight {{ visa_end.late_flight | dmy }} is AFTER the visa's last day ({{ visa_end.last | dmy }}).</strong> Change the ticket date or check the visa.</span>
+  {% elif visa_end.days < 0 %}
+  <span><strong>Visa ended on {{ visa_end.last | dmy }}</strong> and no flight was booked. Check with the agency / sponsor.</span>
+  {% else %}
+  <span><strong>Use the visa before {{ visa_end.last | dmy }}</strong> ({{ 'today' if visa_end.days == 0 else visa_end.days ~ ' day' ~ ('s' if visa_end.days != 1) ~ ' left' }}) – no ticket booked yet.</span>
+  {% endif %}
+  {% if can_write and not visa_end.late_flight %}<a href="/app/tickets/new?file_id={{ f.id }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-blue text-white text-xs font-semibold">Book ticket</a>{% endif %}
+</div>
+{% endif %}
 </div>
 
 <div class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr] items-start">
@@ -42,6 +77,7 @@
 
   <aside class="flex flex-col gap-4">
     {% include "files/_courier.html" %}
+    {% include "files/_docs.html" %}
 
     <section class="card p-4">
       <div class="flex items-center justify-between mb-3"><h2 class="font-semibold">Customer &amp; passport</h2>
@@ -49,10 +85,13 @@
       <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
         <dt class="text-slate-500">Father's name</dt><dd>{{ c.father_name or '—' }}</dd>
         <dt class="text-slate-500">Date of birth</dt><dd>{{ c.dob | dmy }}</dd>
-        <dt class="text-slate-500">Mobile</dt><dd><a href="tel:{{ c.mobile | phone | replace(' ', '') }}" class="text-brand-blue">{{ c.mobile | phone }}</a></dd>
-        <dt class="text-slate-500">Passport</dt><dd class="font-mono">{{ c.passport_no or '—' }} · exp. {{ c.passport_expiry | dmy }}</dd>
+        {# Mobile, Handled by and Expected travel change right here (pencil) – files/_inline.html #}
+        {% set fi = dict(f, mobile=c.mobile) %}
+        <dt class="text-slate-500">Mobile</dt>{% with f=fi, field='mobile', editing=false %}{% include "files/_inline.html" %}{% endwith %}
+        <dt class="text-slate-500">Passport</dt><dd class="font-mono {{ 'text-red-700 font-semibold' if pp_expiry }}">{{ c.passport_no or '—' }} · exp. {{ c.passport_expiry | dmy }}</dd>
         <dt class="text-slate-500">Address</dt><dd>{{ [c.address, c.district, c.state, c.pin] | select | join(', ') or '—' }}</dd>
-        <dt class="text-slate-500">Handled by</dt><dd>{{ f.staff_name or '—' }}</dd>
+        <dt class="text-slate-500">Handled by</dt>{% with f=fi, field='assigned_to', editing=false %}{% include "files/_inline.html" %}{% endwith %}
+        <dt class="text-slate-500">Expected travel</dt>{% with f=fi, field='expected_travel', editing=false %}{% include "files/_inline.html" %}{% endwith %}
         <dt class="text-slate-500">Visa from</dt><dd>{{ f.visa_city or '—' }}</dd>
         <dt class="text-slate-500">Agency</dt><dd>{{ f.agency or '—' }}</dd>
         <dt class="text-slate-500">Reference</dt><dd>{{ c.ref_name or '—' }}{% if c.ref_mobile %} · {{ c.ref_mobile | phone }}{% endif %}</dd>
@@ -71,6 +110,11 @@
       </dl>
       {% if f.visa_photo %}<a href="/app/uploads/{{ f.visa_photo }}" target="_blank" rel="noopener" hx-boost="false" class="mt-3 inline-flex h-10 items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">{{ 'Open visa PDF' if f.visa_photo.endswith('.pdf') else 'View visa photo' }}</a>{% endif %}
       {% else %}<p class="text-sm text-slate-500">No visa attached yet.</p>{% endif %}
+      {% if f.visa_done_on or f.visa_valid_until or f.visa_id %}
+      <dl class="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+        <dt class="text-slate-500">Use visa before</dt>{% with field='visa_valid_until', editing=false %}{% include "files/_inline.html" %}{% endwith %}
+      </dl>
+      {% endif %}
     </section>
 
     {# Payments behind the Received / Expenses boxes (FR-14.5) – each line, so a wrong entry can be found and reversed #}

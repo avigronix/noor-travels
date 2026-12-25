@@ -26,6 +26,82 @@
   </div>
 </section>
 
+{# Flight within a week and money still due – the customer is about to leave: collect now #}
+{% if flight_due %}
+<section class="card p-4 mb-4 border-red-200 bg-red-50/60" aria-label="Flight soon, money still due">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+    <h2 class="font-semibold text-red-800">{{ icon('alert', 'icon-sm inline -mt-0.5') }} Flight soon – money still due
+      <span class="ml-1 inline-grid place-items-center min-w-6 h-6 px-1.5 rounded-full bg-brand-red text-white text-xs">{{ flight_due | length }}</span></h2>
+    <span class="text-xs text-red-700">Collect before the customer flies – after that it is hard.</span>
+  </div>
+  <ul class="flex flex-col">
+    {% for r in flight_due %}
+    {% set days = (r.flies_on - today).days %}
+    <li class="grid grid-cols-1 gap-2 py-2.5 border-t border-red-100 sm:grid-cols-[minmax(0,1fr)_auto_auto] sm:items-center">
+      <span class="min-w-0 text-sm"><a href="{{ '/app/files/' ~ r.file_id if r.file_id else '/app/tickets/' ~ r.booking_id }}" class="font-semibold text-brand-navy hover:underline">{{ r.name }}</a>
+        <span class="text-slate-500">{{ r.item }}</span>
+        <span class="block text-xs {{ 'font-semibold text-red-700' if days <= 2 else 'text-slate-600' }}">Flight {{ 'TODAY' if days == 0 else 'tomorrow' if days == 1 else 'in ' ~ days ~ ' days' }} · {{ r.flies_on | dmy }}</span></span>
+      <span class="font-display text-lg font-semibold text-brand-red sm:text-right">{{ r.balance | inr }}</span>
+      {% include "reports/_balance_msg.html" %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{# My work today: what the files assigned to me need, in the order to do it #}
+{% if user.role != 'accountant' %}
+{% set wtitles = {"appt": "Appointment today", "tomorrow": "Appointment tomorrow – documents ready, remind the customer",
+                  "result": "Enter the result", "passport": "Passport stuck – call the courier / agency", "quiet": "No update for 7+ days",
+                  "visa": "Visa ending – book the ticket before the last day", "expiry": "Passport not valid 6 months after travel – new passport needed"} %}
+{% set wtones = {"appt": "bg-violet-50 text-violet-700", "tomorrow": "bg-blue-50 text-brand-blue", "result": "bg-red-50 text-red-700",
+                 "passport": "bg-amber-50 text-amber-800", "quiet": "bg-slate-100 text-slate-600", "visa": "bg-red-50 text-red-700",
+                 "expiry": "bg-red-50 text-red-700"} %}
+{% macro work_item(w) %}
+    <a href="/app/files/{{ w.file_id }}" class="flex items-start gap-3 rounded-xl border border-slate-200 px-3 py-2 text-sm hover:border-brand-blue">
+      <span class="shrink-0 mt-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold {{ wtones[w.kind] }}">{{ {"appt": "Today", "tomorrow": "Tomorrow", "result": "Result", "passport": "Passport", "quiet": "7+ days", "visa": "Visa", "expiry": "Passport"}[w.kind] }}</span>
+      <span class="min-w-0"><span class="block font-medium">{{ wtitles[w.kind] }}</span>
+        <span class="block text-slate-600 truncate">#{{ w.serial_no }} {{ w.name }}{% if w.detail %} · {{ w.detail if w.kind == 'passport' else (w.detail | stage) }}{% endif %}{% if w.note %} · {{ w.note[:5] if w.kind in ('appt', 'tomorrow') else w.note }}{% endif %}</span>
+        {% if w.docs_missing %}<span class="block text-xs font-semibold text-red-700">{{ w.docs_missing | length }} paper{{ 's' if w.docs_missing | length != 1 }} missing: {{ w.docs_missing | join(', ') }}</span>{% endif %}</span></a>
+{% endmacro %}
+{% set n_work = work | length + my_flight_due | length + (1 if work_msgs else 0) + (1 if stats.enq_due else 0) %}
+<section class="card p-4 mb-4" aria-label="My work today">
+  <div class="flex flex-wrap items-baseline justify-between gap-2 mb-2">
+    <h2 class="font-semibold">My work today <span class="text-sm font-normal text-slate-500">· files assigned to {{ user.name.split(' ')[0] }}</span></h2>
+    {% if n_work %}<span class="text-xs text-slate-500">{{ n_work }} thing{{ 's' if n_work != 1 }} to do</span>{% endif %}
+  </div>
+  {% if not n_work %}<p class="text-sm text-slate-500">Nothing pending on your files. 👍</p>{% endif %}
+  <div class="grid grid-cols-1 gap-2 md:grid-cols-2">
+    {% for r in my_flight_due %}
+    <a href="{{ '/app/files/' ~ r.file_id }}" class="flex items-start gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm hover:border-red-300">
+      <span class="shrink-0 mt-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-bold bg-brand-red text-white">₹</span>
+      <span class="min-w-0"><span class="block font-semibold text-red-800">Collect {{ r.balance | inr }} before the flight</span>
+        <span class="block text-slate-600">{{ r.item }} {{ r.name }} · flies {{ r.flies_on | dmy }}</span></span></a>
+    {% endfor %}
+    {% for w in work[:6] %}{{ work_item(w) }}{% endfor %}
+    {% if work_msgs %}
+    <a href="/app/messages" class="flex items-start gap-3 rounded-xl border border-green-200 bg-green-50 px-3 py-2 text-sm hover:border-green-400">
+      <span class="shrink-0 mt-0.5 text-green-700">{{ icon('whatsapp', 'icon-sm') }}</span>
+      <span class="min-w-0"><span class="block font-medium text-green-800">{{ work_msgs }} WhatsApp message{{ 's' if work_msgs != 1 }} to send</span>
+        <span class="block text-slate-600">for your files</span></span></a>
+    {% endif %}
+    {% if stats.enq_due %}
+    <a href="/app/enquiries?status=due" class="flex items-start gap-3 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-sm hover:border-brand-blue">
+      <span class="shrink-0 mt-0.5 text-brand-blue">{{ icon('phone', 'icon-sm') }}</span>
+      <span class="min-w-0"><span class="block font-medium text-brand-navy">{{ stats.enq_due }} enquir{{ 'ies' if stats.enq_due != 1 else 'y' }} to call back</span>
+        <span class="block text-slate-600">website enquiries – call and note what they said</span></span></a>
+    {% endif %}
+  </div>
+  {% if work | length > 6 %}
+  <details class="mt-2 group">
+    <summary class="h-11 inline-flex items-center gap-1 text-sm font-medium text-brand-blue cursor-pointer select-none list-none">
+      <span class="group-open:hidden">Show {{ work | length - 6 }} more</span><span class="hidden group-open:inline">Show less</span></summary>
+    <div class="grid grid-cols-1 gap-2 md:grid-cols-2">{% for w in work[6:] %}{{ work_item(w) }}{% endfor %}</div>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+
 {# Key numbers – each opens its filtered list (FR-10.3). The four that need action today are larger. #}
 {% set main = [
   ("Appointments today", stats.appointments_today, stats.appointments_tomorrow ~ " tomorrow", "/app/appointments?day=today", "calendar", "bg-violet-50 text-violet-600"),
@@ -95,10 +171,12 @@
           {% else %}<p class="text-sm text-slate-500">No active files.</p>{% endfor %}
         </section>
       <section class="card p-4">
-        <h2 class="font-semibold mb-2">Passports outside office <span class="text-slate-500">{{ stats.passports_out }}</span></h2>
+        <h2 class="font-semibold mb-2">Passports outside office <span class="text-slate-500">{{ stats.passports_out }}</span>
+          {% if stats.passports_stuck %}<a href="/app/files?passport=stuck" class="ml-1 inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-xs font-semibold text-red-700">{{ stats.passports_stuck }} stuck</a>{% endif %}</h2>
         {% for f in passports %}
         <p class="py-1.5 border-t border-slate-100 text-sm"><a href="/app/files/{{ f.id }}" class="font-medium hover:underline">{{ f.name }}</a>
-          <span class="block text-xs text-slate-500">{{ f.passport_location }}{% if f.since %} · since {{ f.since | dmy }}{% endif %}</span></p>
+          {% if f.stuck %}<span class="ml-1 rounded bg-red-100 px-1.5 py-0.5 text-[11px] font-semibold text-red-700">stuck {{ (today - f.since).days }} days</span>{% endif %}
+          <span class="block text-xs {{ 'text-red-700' if f.stuck else 'text-slate-500' }}">{{ f.passport_location }}{% if f.since %} · since {{ f.since | dmy }}{% endif %}</span></p>
         {% else %}<p class="text-sm text-slate-500">All passports are in the office.</p>{% endfor %}
         {% if stats.passports_out > 5 %}<a href="/app/files?passport=out" class="mt-1 inline-flex min-h-11 items-center text-sm text-brand-blue">See all {{ stats.passports_out }}</a>{% endif %}
       </section>
@@ -163,6 +241,7 @@
         <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-xs text-slate-500">Paid out</dt><dd class="font-display text-lg font-semibold">{{ money.paid_out | inr }}</dd></div>
         {% if user.role == 'owner' %}<div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-xs text-slate-500">Margin</dt><dd class="font-display text-lg font-semibold text-green-700">{{ money.margin | inr }}</dd></div>{% endif %}
       </dl>
+      <a href="/app/reports/daybook" class="mt-2 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-green-700">{{ icon('whatsapp', 'icon-sm') }} Today's day book &amp; WhatsApp summary →</a>
       {% set atop = (by_account | map(attribute='n') | max) or 1 %}
       {% for a in by_account %}
       <div class="mt-2 grid grid-cols-[5.5rem_1fr_auto] items-center gap-2 text-sm"><span class="truncate">{{ a.name.split(',')[0] }}</span>
@@ -173,14 +252,15 @@
 
     {# FR-10.6 #}
     {% set titles = {"failed": "Medical unfit / test failed – book retest", "no_result": "Result not entered", "ppt_late": "Passport not back 7+ days after visa",
-                     "due_stamping": "Balance due before stamping", "expiry": "Passport expires within 6 months", "stuck": "No movement for 7+ days"} %}
+                     "due_stamping": "Balance due before stamping", "expiry": "Passport not valid 6 months after travel", "stuck": "No movement for 7+ days",
+                     "ppt_stuck": "Passport stuck (courier 5+ / agency 15+ days)", "visa_ending": "Visa ending – no ticket before its last day"} %}
     <section class="card p-4">
       <h2 class="font-semibold mb-2">Needs attention <span class="ml-1 inline-grid place-items-center min-w-6 h-6 px-1.5 rounded-full bg-brand-red text-white text-xs">{{ attention | length }}</span></h2>
       <div class="flex flex-col gap-2">
         {% for a in attention %}
-        <a href="/app/files/{{ a.file_id }}" class="block rounded-xl border px-3 py-2 text-sm {{ 'bg-red-50 border-red-200 text-red-900' if a.kind in ('failed', 'no_result') else 'bg-amber-50 border-amber-200 text-amber-900' if a.kind in ('due_stamping', 'expiry', 'ppt_late') else 'bg-slate-50 border-slate-200' }}">
+        <a href="/app/files/{{ a.file_id }}" class="block rounded-xl border px-3 py-2 text-sm {{ 'bg-red-50 border-red-200 text-red-900' if a.kind in ('failed', 'no_result', 'visa_ending') else 'bg-amber-50 border-amber-200 text-amber-900' if a.kind in ('due_stamping', 'expiry', 'ppt_late', 'ppt_stuck') else 'bg-slate-50 border-slate-200' }}">
           <span class="font-semibold block">{{ titles[a.kind] }}</span>
-          #{{ a.serial_no }} {{ a.name }}{% if a.detail %} · {{ a.detail | stage }}{% endif %}{% if a.amount %} · {{ a.amount | inr }}{% endif %}{% if a.on_date %} · {{ a.on_date | dmy }}{% endif %}
+          #{{ a.serial_no }} {{ a.name }}{% if a.detail %} · {{ a.detail if a.kind == 'ppt_stuck' else (a.detail | stage) }}{% endif %}{% if a.amount %} · {{ a.amount | inr }}{% endif %}{% if a.on_date %} · {{ a.on_date | dmy }}{% endif %}
         </a>
         {% else %}<p class="text-sm text-slate-500">Nothing needs attention. 👍</p>{% endfor %}
       </div>
@@ -191,19 +271,19 @@
 
 {# Website enquiries, full width: small cards side by side instead of one tall list #}
 <section class="card p-4 mt-4">
-  <div class="flex justify-between mb-3"><h2 class="font-semibold">New website enquiries <span class="text-slate-500">{{ stats.new_enquiries }} new</span></h2><a href="/app/enquiries" class="text-sm text-brand-blue">All</a></div>
+  <div class="flex justify-between mb-3"><h2 class="font-semibold">Enquiries to call <span class="text-slate-500">{{ stats.enq_due }} due · {{ stats.new_enquiries }} new</span></h2><a href="/app/enquiries?status=due" class="text-sm text-brand-blue">All</a></div>
   <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
     {% for e in enquiries %}
     <div class="flex flex-col justify-between gap-2 rounded-xl border border-slate-200 p-3">
       <span class="text-sm min-w-0"><strong class="block truncate">{{ e.name }}</strong><span class="block text-xs text-slate-500">{{ e.service or 'General' }}{% if e.message %} · {{ e.message | truncate(40) }}{% endif %}</span>
-        <span class="block text-xs text-slate-400">{{ e.created_at | dmy(true) }}</span></span>
+        <span class="block text-xs {{ 'text-slate-400' if e.status == 'new' else 'text-red-700 font-semibold' }}">{{ 'New · ' ~ (e.created_at | dmy(true)) if e.status == 'new' else 'Call back · due ' ~ (e.call_on | dmy) }}{% if e.note %} · {{ e.note | truncate(40) }}{% endif %}</span></span>
       <span class="flex flex-wrap gap-1.5">
         <a href="tel:{{ e.mobile | phone | replace(' ', '') }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-xs font-medium">{{ icon('phone', 'icon-sm') }}<span class="ml-1">Call</span></a>
         <a href="{{ wa_link(e.mobile, 'Hello ' ~ e.name.split(' ')[0] ~ ', this is Noor Travels Services, Kasia, about your enquiry.') }}" target="_blank" rel="noopener" class="h-10 inline-flex items-center px-3 rounded-lg bg-green-600 text-white text-xs font-medium">{{ icon('whatsapp', 'icon-sm') }}<span class="ml-1">WhatsApp</span></a>
         {% if user.role != 'accountant' %}<a href="{{ '/app/tickets/new' if e.service and 'ticket' in e.service | lower else '/app/files/new' }}?enquiry_id={{ e.id }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-brand-red text-brand-red text-xs font-semibold">Convert</a>{% endif %}
       </span>
     </div>
-    {% else %}<p class="text-sm text-slate-500">No new enquiries.</p>{% endfor %}
+    {% else %}<p class="text-sm text-slate-500">No enquiry to call today. 👍</p>{% endfor %}
   </div>
 </section>
 {% endblock %}

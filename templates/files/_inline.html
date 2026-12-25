@@ -1,0 +1,34 @@
+{# One quick-edit value on the file page (Mobile / Expected travel / Handled by / Use visa before): pencil → small form → Save, no page change.
+   routes/files.py inline_field. Esc or Cancel goes back. #}
+<dd data-inline class="min-w-0">
+  {% if editing %}
+  <form hx-post="/app/files/{{ f.id }}/inline/{{ field }}" hx-target="closest [data-inline]" hx-swap="outerHTML" class="flex flex-wrap items-center gap-2">
+    {% if field == 'mobile' %}
+    <input name="value" value="{{ value }}" inputmode="tel" autocomplete="off" required autofocus aria-label="Mobile (WhatsApp)"
+           class="h-10 w-44 px-2 rounded-lg border {{ 'border-red-400' if error else 'border-slate-300' }}">
+    {% elif field in ('expected_travel', 'visa_valid_until') %}
+    <input type="date" name="value" value="{{ value or '' }}" autofocus aria-label="{{ 'Expected travel' if field == 'expected_travel' else 'Use visa before' }}"
+           class="h-10 px-2 rounded-lg border {{ 'border-red-400' if error else 'border-slate-300' }}">
+    {% else %}
+    <select name="value" autofocus aria-label="Handled by" class="h-10 px-2 rounded-lg border border-slate-300 bg-white">
+      {% for s in staff %}<option value="{{ s.id }}" {{ 'selected' if s.id == value }}>{{ s.name }}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <button class="h-10 px-3 rounded-lg bg-brand-navy text-white text-xs font-semibold">Save</button>
+    <button type="button" hx-get="/app/files/{{ f.id }}/inline/{{ field }}" hx-target="closest [data-inline]" hx-swap="outerHTML" data-inline-cancel
+            class="h-10 px-2 text-xs font-semibold text-slate-500">Cancel</button>
+    {% if error %}<span class="basis-full text-xs text-red-700">{{ error }}</span>{% endif %}
+  </form>
+  {% else %}
+  <span class="inline-flex items-center gap-1">
+    {% if field == 'mobile' %}<a href="tel:{{ f.mobile | phone | replace(' ', '') }}" class="text-brand-blue">{{ f.mobile | phone }}</a>
+    {% elif field == 'expected_travel' %}{{ f.expected_travel | dmy }}
+    {% elif field == 'visa_valid_until' %}{% if f.visa_valid_until %}{{ f.visa_valid_until | dmy }}{% elif f.visa_auto %}{{ f.visa_auto | dmy }} <span class="text-xs text-slate-500">(visa done + {{ visa_days }} days)</span>{% else %}—{% endif %}
+    {% else %}{{ f.staff_name or '—' }}{% endif %}
+    {% if user.role != 'accountant' %}
+    <button type="button" hx-get="/app/files/{{ f.id }}/inline/{{ field }}?edit=1" hx-target="closest [data-inline]" hx-swap="outerHTML"
+            aria-label="Change" title="Change" class="grid place-items-center w-8 h-8 -my-1 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-brand-blue">{{ icon('edit', 'icon-sm') }}</button>
+    {% endif %}
+  </span>
+  {% endif %}
+</dd>

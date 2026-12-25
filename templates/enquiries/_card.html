@@ -1,18 +1,38 @@
 {% from "partials/_fields.html" import pill %}
-<article id="enq-{{ e.id }}" class="card p-4 flex flex-col gap-2">
+<article id="enq-{{ e.id }}" class="card p-4 flex flex-col gap-2 {{ 'ring-2 ring-red-200' if e.due }}">
   <div class="flex justify-between gap-2"><span><span class="font-semibold text-brand-navy">{{ e.name }}</span><span class="block text-sm text-slate-500">{{ e.mobile | phone }} · {{ e.created_at | dmy(true) }}</span></span>
     {{ pill(dict(statuses)[e.status], {"new": "red", "follow_up": "amber", "converted": "green"}.get(e.status, "slate")) }}</div>
   <p class="text-sm"><strong>{{ e.service or 'General enquiry' }}</strong>{% if e.message %} – {{ e.message }}{% endif %}</p>
+  {% if e.status in ('new', 'follow_up') and e.call_on %}
+  {# when to call: red once the day has come (enquiries.py ENQ_DUE_SQL) #}
+  <p class="text-sm font-semibold {{ 'text-red-700' if e.due else 'text-slate-600' }}">
+    {{ icon('phone', 'icon-sm inline -mt-0.5') }}
+    {% if e.due %}{{ 'Call today' if e.call_on == today else 'Call back – due since ' ~ (e.call_on | dmy) }}{% else %}Call back on {{ e.call_on | dmy }}{% endif %}
+  </p>
+  {% endif %}
   {% if e.note %}<p class="text-xs text-slate-500">Note: {{ e.note }}</p>{% endif %}
   {% if e.customer_id %}<a href="/app/customers/{{ e.customer_id }}" class="text-sm text-brand-blue">Customer profile →</a>{% endif %}
   <div class="flex flex-wrap gap-2 pt-1">
-    <a href="tel:{{ e.mobile | phone | replace(' ', '') }}" class="h-10 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Call</a>
-    <a href="{{ wa_link(e.mobile, 'Hello ' ~ e.name.split(' ')[0] ~ ', this is Noor Travels Services, Kasia, about your ' ~ (e.service or 'enquiry') ~ ' enquiry.') }}" target="_blank" rel="noopener" class="h-10 inline-flex items-center px-3 rounded-lg bg-green-600 text-white text-sm font-semibold">WhatsApp</a>
+    <a href="tel:{{ e.mobile | phone | replace(' ', '') }}" class="h-11 inline-flex items-center px-3 rounded-lg border border-slate-300 text-sm font-semibold">Call</a>
+    <a href="{{ wa_link(e.mobile, 'Hello ' ~ e.name.split(' ')[0] ~ ', this is Noor Travels Services, Kasia, about your ' ~ (e.service or 'enquiry') ~ ' enquiry.') }}" target="_blank" rel="noopener" class="h-11 inline-flex items-center px-3 rounded-lg bg-green-600 text-white text-sm font-semibold">WhatsApp</a>
     {% if user.role != 'accountant' and e.status in ('new', 'follow_up') %}
-    <a href="/app/files/new?enquiry_id={{ e.id }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-sm font-semibold">→ Registration</a>
-    <a href="/app/tickets/new?enquiry_id={{ e.id }}" class="h-10 inline-flex items-center px-3 rounded-lg bg-brand-blue text-white text-sm font-semibold">→ Ticket</a>
-    {% if e.status == 'new' %}<button hx-post="/app/enquiries/{{ e.id }}/status" hx-vals='{"status": "follow_up"}' hx-target="#enq-{{ e.id }}" hx-swap="outerHTML" class="h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold">Follow-up</button>{% endif %}
-    <button hx-post="/app/enquiries/{{ e.id }}/status" hx-vals='{"status": "closed"}' hx-target="#enq-{{ e.id }}" hx-swap="outerHTML" class="h-10 px-3 rounded-lg text-sm font-semibold text-slate-500">Close</button>
+    <a href="/app/files/new?enquiry_id={{ e.id }}" class="h-11 inline-flex items-center px-3 rounded-lg bg-brand-red text-white text-sm font-semibold">→ Registration</a>
+    <a href="/app/tickets/new?enquiry_id={{ e.id }}" class="h-11 inline-flex items-center px-3 rounded-lg bg-brand-blue text-white text-sm font-semibold">→ Ticket</a>
+    <button hx-post="/app/enquiries/{{ e.id }}/status" hx-vals='{"status": "closed"}' hx-target="#enq-{{ e.id }}" hx-swap="outerHTML" class="h-11 px-3 rounded-lg text-sm font-semibold text-slate-500">Close</button>
     {% endif %}
   </div>
+  {% if user.role != 'accountant' and e.status in ('new', 'follow_up') %}
+  {# Called? Note what they said and when to call again (empty date = after 2 days) #}
+  <details class="group rounded-lg border border-slate-200" {{ 'open' if e.due and e.status == 'follow_up' }}>
+    <summary class="min-h-11 flex items-center px-3 text-sm font-semibold text-brand-blue cursor-pointer list-none [&::-webkit-details-marker]:hidden">Called – set next call back</summary>
+    <form hx-post="/app/enquiries/{{ e.id }}/status" hx-target="#enq-{{ e.id }}" hx-swap="outerHTML" class="grid grid-cols-1 gap-2 px-3 pb-3 sm:grid-cols-[auto_1fr_auto] sm:items-end">
+      <input type="hidden" name="status" value="follow_up">
+      <label class="flex flex-col gap-1 text-xs font-medium text-slate-600">Call again on
+        <input type="date" name="call_on" min="{{ today.isoformat() }}" class="h-11 px-2 rounded-lg border border-slate-300 text-sm"></label>
+      <label class="flex flex-col gap-1 text-xs font-medium text-slate-600">What they said
+        <input name="note" maxlength="300" placeholder="e.g. will come after Eid" class="h-11 px-3 rounded-lg border border-slate-300 text-sm"></label>
+      <button class="h-11 px-4 rounded-lg bg-brand-navy text-white text-sm font-semibold">Save</button>
+    </form>
+  </details>
+  {% endif %}
 </article>

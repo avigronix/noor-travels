@@ -14,5 +14,9 @@
           hx-target="closest [data-balmsg]" hx-swap="outerHTML"
           class="h-10 px-3 whitespace-nowrap rounded-lg border border-red-200 bg-red-50 text-red-700 text-xs font-semibold">Balance message</button>
   {% else %}<span class="text-slate-400">—</span>{% endif %}
+  {% if user.role != 'accountant' %}
+  {% set pay_url = '/app/payments/new?' ~ ('file_id=' ~ r.file_id if r.file_id else 'booking_id=' ~ r.booking_id) %}
+  <a href="{{ pay_url }}" hx-get="{{ pay_url }}&amp;modal=1" hx-target="#modal"
+     class="h-10 inline-flex items-center px-3 whitespace-nowrap rounded-lg border border-slate-300 bg-white text-xs font-semibold">+ Payment</a>{% endif %}
   {% if failed %}<span class="text-xs text-amber-700">Not made – WhatsApp consent is off</span>{% endif %}
 </div>

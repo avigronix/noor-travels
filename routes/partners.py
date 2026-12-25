@@ -8,7 +8,7 @@ from fastapi.responses import RedirectResponse
 
 from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, insert, paginate, update
-from common.web import num, pager, render
+from common.web import flash, num, pager, render
 
 router = APIRouter(prefix="/app/partners", tags=["partners"])
 KINDS = [("medical", "Medical centre"), ("skill_test", "Skill test centre"), ("agency", "Mumbai agency"),
@@ -123,11 +123,12 @@ def save_party(request: Request, pid: str = Form(""), kind: str = Form(...), nam
     else:
         row = insert("parties", data)
         audit(user["id"], "create", "party", row["id"], {"name": row["name"]})
+    flash(request, "Saved")
     return RedirectResponse(f"/app/partners?kind={kind}", status_code=303)
 
 
 @router.post("/referrers/save")
-def save_referrer(rid: str = Form(""), name: str = Form(..., min_length=2, max_length=120), mobile: str = Form("", max_length=20),
+def save_referrer(request: Request, rid: str = Form(""), name: str = Form(..., min_length=2, max_length=120), mobile: str = Form("", max_length=20),
                   place: str = Form("", max_length=80), notes: str = Form("", max_length=500),
                   user=Depends(require_role("owner", "staff"))):
     data = {"name": name.strip(), "mobile": mobile.strip() or None, "place": place.strip() or None, "notes": notes.strip() or None}
@@ -137,4 +138,5 @@ def save_referrer(rid: str = Form(""), name: str = Form(..., min_length=2, max_l
     else:
         row = insert("referrers", data)
         audit(user["id"], "create", "referrer", row["id"], {})
+    flash(request, "Referrer saved")
     return RedirectResponse(f"/app/partners/referrers/{row['id']}", status_code=303)

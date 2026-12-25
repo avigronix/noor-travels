@@ -12,7 +12,7 @@ from common.auth import require_role, require_user
 from common.db import audit, fetch_all, fetch_one, paginate, transaction
 from common.messages import IST, _Blank, queue_message
 from common.stages import DOCUMENTS, SERVICES
-from common.web import form_data, pager, render
+from common.web import flash, form_data, is_htmx_partial, pager, render
 
 router = APIRouter(prefix="/app/messages", tags=["messages"])
 WRITE = require_role("owner", "staff")
@@ -24,13 +24,36 @@ TRIGGER_WHEN = {
     "visa_done": "Right after visa stamping is marked done", "payment_received": "Right after a payment",
     "balance_due": "Every 7 days while due", "ticket_booked": "Right after booking a ticket",
     "travel_day": "Morning of travel (also in quiet hours)",
+    "birthday": "9:00 am on the customer's birthday (unsent ones leave the list next day)",
+    "festival": "When the owner prepares a festival greeting (unsent ones leave the list after 3 days)",
 }
+GREETINGS = ("birthday", "festival")          # sent after the work messages in the To-send list
+FESTIVALS = [
+    ("Eid ul-Fitr", "Eid Mubarak! May this Eid bring happiness, peace and blessings to you and your family."),
+    ("Eid ul-Adha", "Eid ul-Adha Mubarak! May this Eid bring happiness and blessings to you and your family."),
+    ("Ramadan", "Ramadan Mubarak! Wishing you and your family a blessed month."),
+    ("New Year", "Happy New Year! Wishing you and your family a happy and successful year ahead."),
+    ("Diwali", "Happy Diwali! Wishing you and your family light, happiness and prosperity."),
+    ("Holi", "Happy Holi! Wishing you and your family a colourful and joyful Holi."),
+]
+# who gets a festival greeting – customers who agreed to WhatsApp, one message per mobile number (alias c)
+AUDIENCES = {
+    "active": ("Customers with an active file", "EXISTS (SELECT 1 FROM files f WHERE f.customer_id = c.id AND f.status = 'active')"),
+    "year": ("Customers of the last 12 months", """(c.created_at > now() - interval '12 months'
+              OR EXISTS (SELECT 1 FROM files f WHERE f.customer_id = c.id AND f.updated_at > now() - interval '12 months')
+              OR EXISTS (SELECT 1 FROM ticket_bookings t WHERE t.customer_id = c.id AND t.created_at > now() - interval '12 months'))"""),
+    "all": ("All customers of the last 3 years", """(c.created_at > now() - interval '3 years'
+              OR EXISTS (SELECT 1 FROM files f WHERE f.customer_id = c.id AND f.updated_at > now() - interval '3 years')
+              OR EXISTS (SELECT 1 FROM ticket_bookings t WHERE t.customer_id = c.id AND t.created_at > now() - interval '3 years'))"""),
+}
+MAX_GREETINGS = 1000
 SAMPLE = {"name": "Arif", "file_no": "4277", "services": "GAMCA medical, Skill test", "portal_link": "https://…/my",
           "stage": "VFS appointment", "date": "11 Nov 2026", "time": "9:30 am", "place": "Lucknow", "documents": "passport, photos",
           "next_step": "Skill test", "result": "unfit", "amount": "₹10,000", "balance": "₹30,000", "total": "₹50,000", "received": "₹20,000",
           "item": "file 4277", "pay_to": "UPI 98XXXXXXXX or ICICI Bank, Kasia A/c 3206XXXX IFSC ICIC0003206", "receipt_link": "https://…/r/…",
           "visa_no": "19085XXXXX", "item": "passport", "location": "Mumbai agency", "bank": "ICICI Bank, Kasia",
-          "route": "LKO → RUH", "pnr": "KX4P2M", "report_time": "3 hours before"}
+          "route": "LKO → RUH", "pnr": "KX4P2M", "report_time": "3 hours before",
+          "greeting": "Eid Mubarak! May this Eid bring happiness, peace and blessings to you and your family."}
 GROUPS = [("medical", "Everyone with a medical tomorrow"), ("skill_test", "Everyone with a skill test tomorrow"),
           ("vfs", "Everyone with a VFS appointment tomorrow"), ("flight", "Everyone flying tomorrow")]
 
@@ -43,7 +66,7 @@ def message_list(request: Request, tab: str = "queue", q: str = "", file_id: str
     where, params = ["true"], {}
     if tab == "queue":
         where.append("m.status = 'to_send' AND m.due_at <= now()")
-        order = "m.due_at, m.id"                       # oldest first (FR-11.3)
+        order = "m.trigger IN ('birthday', 'festival'), m.due_at, m.id"   # oldest first (FR-11.3), greetings last
     elif tab in ("sent", "skipped"):
         where.append("m.status = %(st)s"); params["st"] = tab
         order = "m.done_at DESC, m.id DESC"
@@ -71,9 +94,14 @@ def message_list(request: Request, tab: str = "queue", q: str = "", file_id: str
                count(*) FILTER (WHERE status = 'to_send' AND due_at > now()) AS later
         FROM messages
     """)
+    reach = None
+    if user["role"] == "owner" and not is_htmx_partial(request):     # phones each festival audience reaches (one per mobile)
+        reach = fetch_one("SELECT " + ", ".join(
+            f"count(DISTINCT c.mobile) FILTER (WHERE {sql}) AS {k}" for k, (_l, sql) in AUDIENCES.items())
+            + " FROM customers c WHERE c.whatsapp_consent AND c.mobile <> ''")
     return render(request, "messages/list.html", {
         "result": result, "tab": tab, "q": q, "file_id": file_id, "customer_id": customer_id, "stats": stats,
-        "groups": GROUPS, "active": "messages",
+        "groups": GROUPS, "festivals": FESTIVALS, "audiences": AUDIENCES, "reach": reach, "active": "messages",
     }, partial="messages/_rows.html")
 
 
@@ -125,6 +153,28 @@ def prepare_group(request: Request, group: str = Form(...), user=Depends(WRITE))
                                         place=", ".join(x for x in (r["centre"], r["city"]) if x), documents=DOCUMENTS.get(r["service"], "")))
         audit(user["id"], "message_group", "message", None, {"group": group, "prepared": n}, conn=conn)
     return RedirectResponse(f"/app/messages?tab={'queue' if n else 'later'}", status_code=303)
+
+
+@router.post("/festival")
+def prepare_festival(request: Request, greeting: str = Form(..., min_length=5, max_length=500), audience: str = Form("year"),
+                     user=Depends(require_role("owner"))):
+    """Festival greeting: one message per mobile number for the chosen customers, sent one by one from the list
+    (after the work messages). Pressing it again the same day adds nobody twice."""
+    if audience not in AUDIENCES:
+        raise HTTPException(400)
+    today = datetime.now(IST).strftime("%Y-%m-%d")
+    text = " ".join(greeting.split())
+    n = 0
+    with transaction() as conn:
+        rows = conn.execute(f"""SELECT DISTINCT ON (c.mobile) c.id, c.mobile FROM customers c
+                                WHERE c.whatsapp_consent AND c.mobile <> '' AND {AUDIENCES[audience][1]}
+                                ORDER BY c.mobile, c.id DESC LIMIT {MAX_GREETINGS}""").fetchall()
+        for r in rows:
+            n += bool(queue_message(conn, "festival", r["id"], dedupe_key=f"fest:{today}:{r['mobile']}", greeting=text))
+        audit(user["id"], "message_group", "message", None, {"group": "festival", "audience": audience, "prepared": n,
+                                                              "greeting": text}, conn=conn)
+    flash(request, f"{n} greeting{'s' if n != 1 else ''} added to the list" if n else "Already prepared today – nothing new")
+    return RedirectResponse("/app/messages?tab=queue", status_code=303)
 
 
 # ---------------------------------------------------------------- rules & templates (FR-11.4, owner)

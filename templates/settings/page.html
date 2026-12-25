@@ -7,7 +7,7 @@
 {% if saved %}<p class="mb-3 rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm text-green-900" role="status">✓ Saved.</p>{% endif %}
 {% if error %}<p class="mb-3 rounded-lg bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800" role="alert">{{ error }}</p>{% endif %}
 <nav aria-label="Settings sections" class="sticky top-[118px] sm:top-[64px] z-20 -mx-4 px-4 py-2 mb-4 bg-slate-50/95 flex gap-1.5 overflow-x-auto [scrollbar-width:none]">
-  {% for id, label in [("biz", "Business & licence"), ("tpl", "Country stages"), ("money", "GST, cap & refunds"), ("remind", "Reminders"), ("users", "Users & roles"), ("safe", "Backup & security")] %}
+  {% for id, label in [("biz", "Business & licence"), ("tpl", "Country stages"), ("money", "GST, cap & refunds"), ("remind", "Reminders"), ("docs", "Document checklist"), ("users", "Users & roles"), ("safe", "Backup & security")] %}
   <a href="#{{ id }}" hx-boost="false" class="shrink-0 min-h-10 inline-flex items-center px-3 rounded-full bg-white border border-slate-300 text-sm font-semibold">{{ label }}</a>
   {% endfor %}
 </nav>
@@ -108,6 +108,19 @@
     <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-slate-500">Quiet hours</dt><dd class="font-semibold">9:00 pm – 7:00 am (except travel-day checklist)</dd></div>
     <div class="rounded-lg bg-slate-50 px-3 py-2"><dt class="text-slate-500">Day-before reminders</dt><dd class="font-semibold">Appear at 6:00 pm (jobs.py, every 30 min)</dd></div>
   </dl>
+</section>
+
+<section id="docs" class="scroll-mt-40 card p-4 sm:p-6">
+  <h2 class="font-display text-lg font-semibold text-brand-navy mb-1">Document checklist</h2>
+  <p class="text-sm text-slate-500 mb-3">Papers to collect for each visa type – one per line. Staff tick them on the file page; missing ones show before the appointment.</p>
+  <form method="post" action="/app/settings/docs" class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    {% for vt, items in doc_lists.items() %}
+    <label class="flex flex-col gap-1 text-sm font-medium text-slate-700">{{ vt | title }} visa
+      <textarea name="docs_{{ vt }}" rows="5" maxlength="1200" class="px-3 py-2 rounded-lg border border-slate-300 font-normal">{{ items | join('\n') }}</textarea>
+    </label>
+    {% endfor %}
+    <div class="sm:col-span-2 flex justify-end">{{ btn("Save checklist", "navy") }}</div>
+  </form>
 </section>
 
 <section id="users" class="scroll-mt-40 card p-4 sm:p-6">

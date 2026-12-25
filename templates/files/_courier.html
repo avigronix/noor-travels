@@ -3,10 +3,11 @@
   <div class="flex items-center justify-between mb-3"><h2 class="font-semibold">Passport &amp; courier</h2>
     {% if user.role != 'accountant' %}<button hx-get="/app/files/{{ f.id }}/courier/new" hx-target="#modal" class="h-10 px-3 rounded-lg border border-slate-300 text-sm font-semibold">+ Movement</button>{% endif %}</div>
   {% set out = f.passport_location != 'Office' %}
-  <div class="rounded-xl px-3 py-2.5 {{ 'bg-amber-50 border border-amber-200' if out else 'bg-green-50 border border-green-200' }}">
+  <div class="rounded-xl px-3 py-2.5 {{ 'bg-red-50 border border-red-300' if pp_stuck else 'bg-amber-50 border border-amber-200' if out else 'bg-green-50 border border-green-200' }}">
     <p class="text-[11px] font-bold tracking-wider text-slate-500">PASSPORT IS NOW</p>
     <p class="font-semibold">{{ 'In the office, Kasia' if not out else f.passport_location }}</p>
     {% if pp_since %}<p class="text-xs text-slate-500">Since {{ pp_since | dmy }}</p>{% endif %}
+    {% if pp_stuck %}<p class="mt-1 text-sm font-semibold text-red-700">{{ icon('alert', 'icon-sm inline -mt-0.5') }} Stuck {{ pp_stuck }} days – call the courier / agency and note where it is.</p>{% endif %}
   </div>
   <ul class="mt-2 flex flex-col">
     {% for m in courier %}

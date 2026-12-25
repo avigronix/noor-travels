@@ -11,7 +11,7 @@ from common.db import audit, fetch_all, fetch_one, paginate, transaction
 from common.hijri import to_gregorian
 from common.visas import attach_visa, check_new_visa, save_new_visa
 from common.uploads import photo_from_form
-from common.web import form_data, pager, render
+from common.web import flash, form_data, pager, render
 
 router = APIRouter(prefix="/app/visas", tags=["visas"])
 WRITE = require_role("owner", "staff")
@@ -86,6 +86,7 @@ def create_visa(request: Request, form=Depends(form_data), user=Depends(WRITE)):
         visa = save_new_visa(conn, v, photo, user)
         if v["file_id"].isdigit():
             attach_visa(conn, visa, int(v["file_id"]), "Attached when the visa was entered", user)
+    flash(request, "Visa saved")
     return RedirectResponse(f"/app/files/{v['file_id']}" if v["file_id"].isdigit() else f"/app/visas/{visa['id']}",
                             status_code=303)
 
@@ -122,7 +123,7 @@ def attach_route(visa_id: int, file_id: int = Form(...), reason: str = Form("", 
 
 
 @router.post("/{visa_id}/release")
-def release_visa(visa_id: int, reason: str = Form(..., min_length=3, max_length=200), user=Depends(WRITE)):
+def release_visa(visa_id: int, request: Request, reason: str = Form(..., min_length=3, max_length=200), user=Depends(WRITE)):
     """Candidate dropped out → the visa becomes free for someone else; history stays (FR-5.3)."""
     with transaction() as conn:
         f = conn.execute("SELECT id FROM files WHERE visa_id = %s AND status = 'active'", (visa_id,)).fetchone()
@@ -132,4 +133,5 @@ def release_visa(visa_id: int, reason: str = Form(..., min_length=3, max_length=
         conn.execute("UPDATE visa_assignments SET released_on = now(), reason = %s WHERE visa_id = %s AND released_on IS NULL",
                      (reason.strip(), visa_id))
         audit(user["id"], "release", "visa", visa_id, {"reason": reason.strip()}, conn=conn)
+    flash(request, "Visa released – free for another candidate")
     return RedirectResponse(f"/app/visas/{visa_id}", status_code=303)

@@ -2,6 +2,15 @@
 {% extends "layouts/base.html" %}
 {% block title %}{% block page_title %}Dashboard{% endblock %} · {{ biz.short }}{% endblock %}
 
+{% block head_extra %}
+  {# installable on phones (PWA): home-screen icon, opens full screen like an app #}
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="{{ asset('img/app/apple-touch-icon.png') }}">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="NTS">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+{% endblock %}
 {% block body %}
   {% include "partials/navbar.html" %}
   <div class="flex min-h-screen flex-1 flex-col sb-offset">

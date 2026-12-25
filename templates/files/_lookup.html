@@ -17,6 +17,21 @@
 </div>
 {% elif same %}
 <p class="text-sm text-slate-500">Linked to customer profile – {{ match.files }} file{{ 's' if match.files != 1 }}, {{ match.tickets }} ticket{{ 's' if match.tickets != 1 }}</p>
+{% elif renewed %}
+{# new passport number, but this looks like a customer we already have (renewed passport) – no second profile #}
+<div class="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm" role="alert">
+  <p class="font-semibold text-amber-900">Same person with a new passport? Already in the system:</p>
+  <ul class="mt-1 flex flex-col gap-1">
+    {% for r in renewed %}
+    <li class="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span><strong>{{ r.name }}</strong> · {{ r.mobile | phone }} · old passport {{ r.passport_no or '—' }}{% if r.dob %} · born {{ r.dob | dmy }}{% endif %}</span>
+      {% if r.active_id %}<a class="font-medium text-red-700 underline" href="/app/files/{{ r.active_id }}">active file #{{ r.active_serial }}</a>
+      {% else %}<a class="min-h-11 inline-flex items-center font-semibold text-brand-blue" href="/app/customers/{{ r.id }}">Open profile →</a>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+  <p class="mt-1 text-amber-900">If it is the same person, update the passport on that profile (Edit) and start the file from there – do not make a second customer.</p>
+</div>
 {% elif typed %}
 <p class="text-sm text-slate-500">New customer – no match in files or tickets.</p>
 {% endif %}
